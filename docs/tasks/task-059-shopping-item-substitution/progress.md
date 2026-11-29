@@ -92,3 +92,11 @@ Parked (branch-end review, non-blocking): substitution validation returns 422 no
 Branch end: review APPROVED
 Note for next context: flagless verify was launched on head 20e8ca4 and logs to /tmp/verify-task-059-shopping-item-substitution-20e8ca4.log. If that log has an `EXIT=` line, reconcile from it; otherwise re-run it. The review artifact docs/tasks/task-059-shopping-item-substitution/audit.md is still uncommitted, so the verified head stays 20e8ca4. After verify PASS, tick the last PRD §10 box and commit it together with audit.md as a docs commit; it touches docs/tasks only. Then open the PR (Step 5 item 4).
 Handoff after branch end (verify unreconciled)
+Branch end: verify FAIL (head 20e8ca4; lint leg only — gofumpt in services/shopping-service/internal/item/builder.go:75; pins/build/vet/test/frontend-build/eslint/docker PASSED)
+Verify fix round 1: dispatched task-implementer (sonnet), brief .superpowers/sdd/plan/verify-fix-1-brief.md.
+Agent: Branch-end verify fix 1 type=task-implementer model=sonnet status=DONE commit=a08abcc
+Verify fix round 1: a08abcc — whitespace-only gofumpt fix to services/shopping-service/internal/item/builder.go; matches the gofumpt diff from the failing log. gofumpt was not run standalone; the lint leg of the next verify confirms it.
+Agent: Branch-end verify fix 1 type=task-reviewer model=sonnet verdict=APPROVED caused-fix=no
+Branch end: review APPROVED (fix round 1 a08abcc re-reviewed; earlier full-branch review stands — the fix is formatting-only)
+Note for next context: flagless verify was launched on head a08abcc and logs to /tmp/verify-task-059-shopping-item-substitution-a08abcc.log. The commit after a08abcc is ledger-only, so that log judges the code head. If the log has an `EXIT=` line, reconcile from it; otherwise re-run it. Then follow the earlier note: tick the last PRD §10 box, commit it together with audit.md (docs only), and open the PR. Leave the `go.work.sum` stray diff uncommitted.
+Handoff after branch end (verify unreconciled)
