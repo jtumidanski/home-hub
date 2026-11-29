@@ -271,3 +271,153 @@ func TestProcessor_UncheckAll(t *testing.T) {
 		assert.False(t, item.Checked(), "expected all items unchecked")
 	}
 }
+
+func addSubTestItem(t *testing.T, p *Processor, listID uuid.UUID, name, qty string, catName *string, catID *uuid.UUID, sort *int) Model {
+	t.Helper()
+	m, err := p.Add(AddInput{ListID: listID, Name: name, Quantity: &qty, CategoryID: catID, CategoryName: catName, CategorySortOrder: sort})
+	require.NoError(t, err)
+	return m
+}
+
+func reloadItem(t *testing.T, p *Processor, listID, id uuid.UUID) Model {
+	t.Helper()
+	ms, err := p.GetByListID(listID)
+	require.NoError(t, err)
+	for _, m := range ms {
+		if m.Id() == id {
+			return m
+		}
+	}
+	t.Fatal("item not found on reload")
+	return Model{}
+}
+
+func TestProcessor_Substitute_Persists(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", nil, nil, nil)
+
+	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
+	require.NoError(t, err)
+
+	got := reloadItem(t, p, listID, orig.Id())
+	assert.Equal(t, "shallots", got.Name())
+	require.NotNil(t, got.OriginalName())
+	assert.Equal(t, "red onion", *got.OriginalName())
+	assert.True(t, got.UpdatedAt().After(orig.UpdatedAt()))
+}
+
+func TestProcessor_Substitute_ForeignList(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listA, listB := uuid.New(), uuid.New()
+	orig := addSubTestItem(t, p, listA, "red onion", "1 cup", nil, nil, nil)
+
+	_, err := p.Substitute(listB, orig.Id(), SubstituteInput{Name: "shallots"})
+	assert.ErrorIs(t, err, ErrNotFound)
+
+	got := reloadItem(t, p, listA, orig.Id())
+	assert.Equal(t, "red onion", got.Name())
+	assert.False(t, got.IsSubstituted())
+}
+
+func TestProcessor_Substitute_UnknownItem(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	_, err := p.Substitute(uuid.New(), uuid.New(), SubstituteInput{Name: "x"})
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestProcessor_Substitute_ValidationError(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", nil, nil, nil)
+
+	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "RED ONION"})
+	assert.ErrorIs(t, err, ErrSubstituteSameAsOriginal)
+
+	got := reloadItem(t, p, listID, orig.Id())
+	assert.Equal(t, "red onion", got.Name())
+	assert.False(t, got.IsSubstituted())
+}
+
+func TestProcessor_RemoveSubstitution_Persists(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	catID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", ptr("Produce"), &catID, ptr(1))
+
+	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
+	require.NoError(t, err)
+	_, err = p.RemoveSubstitution(listID, orig.Id())
+	require.NoError(t, err)
+
+	got := reloadItem(t, p, listID, orig.Id())
+	assert.Equal(t, "red onion", got.Name())
+	assert.Equal(t, "1 cup", *got.Quantity())
+	assert.Equal(t, "Produce", *got.CategoryName())
+	assert.Nil(t, got.OriginalName())
+	assert.Nil(t, got.OriginalQuantity())
+	assert.Nil(t, got.OriginalCategoryID())
+	assert.Nil(t, got.OriginalCategoryName())
+	assert.Nil(t, got.OriginalCategorySortOrder())
+}
+
+func TestProcessor_RemoveSubstitution_NotSubstituted(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", nil, nil, nil)
+	_, err := p.RemoveSubstitution(listID, orig.Id())
+	assert.ErrorIs(t, err, ErrNotSubstituted)
+}
+
+func TestProcessor_RemoveSubstitution_ForeignList(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listA := uuid.New()
+	orig := addSubTestItem(t, p, listA, "red onion", "1 cup", nil, nil, nil)
+	_, err := p.Substitute(listA, orig.Id(), SubstituteInput{Name: "shallots"})
+	require.NoError(t, err)
+
+	_, err = p.RemoveSubstitution(uuid.New(), orig.Id())
+	assert.ErrorIs(t, err, ErrNotFound)
+	assert.True(t, reloadItem(t, p, listA, orig.Id()).IsSubstituted())
+}
+
+func TestProcessor_Update_PreservesOriginals(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	catID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", ptr("Produce"), &catID, ptr(1))
+	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
+	require.NoError(t, err)
+
+	_, err = p.Update(orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
+	require.NoError(t, err)
+
+	got := reloadItem(t, p, listID, orig.Id())
+	assert.True(t, got.IsSubstituted())
+	assert.Equal(t, "red onion", *got.OriginalName())
+	assert.Equal(t, "1 cup", *got.OriginalQuantity())
+	require.NotNil(t, got.OriginalCategoryID())
+	assert.Equal(t, catID, *got.OriginalCategoryID())
+	assert.Equal(t, "Produce", *got.OriginalCategoryName())
+}
+
+func TestProcessor_RemoveSubstitution_AfterPatch(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listID := uuid.New()
+	catID := uuid.New()
+	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", ptr("Produce"), &catID, ptr(1))
+	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
+	require.NoError(t, err)
+	_, err = p.Update(orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
+	require.NoError(t, err)
+
+	_, err = p.RemoveSubstitution(listID, orig.Id())
+	require.NoError(t, err)
+
+	got := reloadItem(t, p, listID, orig.Id())
+	assert.Equal(t, "red onion", got.Name())
+	assert.Equal(t, "1 cup", *got.Quantity())
+	require.NotNil(t, got.CategoryName())
+	assert.Equal(t, "Produce", *got.CategoryName())
+	assert.False(t, got.IsSubstituted())
+}

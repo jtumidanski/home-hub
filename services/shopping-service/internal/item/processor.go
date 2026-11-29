@@ -150,3 +150,40 @@ func (p *Processor) Check(id uuid.UUID, checked bool) (Model, error) {
 func (p *Processor) UncheckAll(listID uuid.UUID) error {
 	return uncheckAll(p.db.WithContext(p.ctx), listID)
 }
+
+type SubstituteInput struct {
+	Name     string
+	Category *CategoryRef // nil keeps the current category
+}
+
+func (p *Processor) Substitute(listID, id uuid.UUID, input SubstituteInput) (Model, error) {
+	return p.transform(listID, id, func(m Model) (Model, error) {
+		return m.Substitute(input.Name, input.Category)
+	})
+}
+
+func (p *Processor) RemoveSubstitution(listID, id uuid.UUID) (Model, error) {
+	return p.transform(listID, id, func(m Model) (Model, error) {
+		return m.RemoveSubstitution()
+	})
+}
+
+func (p *Processor) transform(listID, id uuid.UUID, fn func(Model) (Model, error)) (Model, error) {
+	e, err := GetByIDInList(listID, id)(p.db.WithContext(p.ctx))()
+	if err != nil {
+		return Model{}, ErrNotFound
+	}
+	m, err := Make(e)
+	if err != nil {
+		return Model{}, err
+	}
+	next, err := fn(m)
+	if err != nil {
+		return Model{}, err
+	}
+	ne := next.ToEntity()
+	if err := updateItem(p.db.WithContext(p.ctx), &ne); err != nil {
+		return Model{}, err
+	}
+	return Make(ne)
+}
