@@ -347,4 +347,4 @@ Errors:
       item in the UI. Actions are unavailable on archived lists.
 - [x] shopping-service `docs/domain.md`, `docs/rest.md`, and `docs/storage.md`
       are updated.
-- [ ] Flagless `tools/verify.sh` exits 0.
+- [x] Flagless `tools/verify.sh` exits 0.
