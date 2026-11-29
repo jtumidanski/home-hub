@@ -3,6 +3,7 @@ package item
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -59,6 +60,27 @@ func TestBuilder_Build(t *testing.T) {
 			},
 		},
 		{
+			name: "rejects empty original name",
+			build: func() (Model, error) {
+				return NewBuilder().SetName("x").SetOriginalName(ptr("")).Build()
+			},
+			wantErr: ErrOriginalNameEmpty,
+		},
+		{
+			name: "nil original name is unsubstituted",
+			build: func() (Model, error) {
+				return NewBuilder().SetName("x").Build()
+			},
+			validate: func(t *testing.T, m Model) { assert.False(t, m.IsSubstituted()) },
+		},
+		{
+			name: "set original name is substituted",
+			build: func() (Model, error) {
+				return NewBuilder().SetName("x").SetOriginalName(ptr("y")).Build()
+			},
+			validate: func(t *testing.T, m Model) { assert.True(t, m.IsSubstituted()) },
+		},
+		{
 			name: "minimal item",
 			build: func() (Model, error) {
 				return NewBuilder().SetName("Milk").Build()
@@ -85,4 +107,33 @@ func TestBuilder_Build(t *testing.T) {
 			tc.validate(t, m)
 		})
 	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestCloneModel(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	m, err := NewBuilder().
+		SetId(uuid.New()).
+		SetListID(uuid.New()).
+		SetName("Oat milk").
+		SetQuantity(ptr("1 L")).
+		SetCategoryID(ptr(uuid.New())).
+		SetCategoryName(ptr("Dairy")).
+		SetCategorySortOrder(ptr(3)).
+		SetChecked(true).
+		SetPosition(7).
+		SetCreatedAt(now).
+		SetUpdatedAt(now.Add(time.Minute)).
+		SetOriginalName(ptr("Milk")).
+		SetOriginalQuantity(ptr("2 L")).
+		SetOriginalCategoryID(ptr(uuid.New())).
+		SetOriginalCategoryName(ptr("Beverages")).
+		SetOriginalCategorySortOrder(ptr(5)).
+		Build()
+	require.NoError(t, err)
+
+	clone, err := CloneModel(m).Build()
+	require.NoError(t, err)
+	assert.Equal(t, m, clone)
 }

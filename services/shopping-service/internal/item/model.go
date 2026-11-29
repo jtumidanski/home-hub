@@ -18,6 +18,12 @@ type Model struct {
 	position          int
 	createdAt         time.Time
 	updatedAt         time.Time
+
+	originalName              *string
+	originalQuantity          *string
+	originalCategoryID        *uuid.UUID
+	originalCategoryName      *string
+	originalCategorySortOrder *int
 }
 
 func (m Model) Id() uuid.UUID           { return m.id }
@@ -31,3 +37,10 @@ func (m Model) Checked() bool           { return m.checked }
 func (m Model) Position() int           { return m.position }
 func (m Model) CreatedAt() time.Time    { return m.createdAt }
 func (m Model) UpdatedAt() time.Time    { return m.updatedAt }
+
+func (m Model) OriginalName() *string           { return m.originalName }
+func (m Model) OriginalQuantity() *string       { return m.originalQuantity }
+func (m Model) OriginalCategoryID() *uuid.UUID  { return m.originalCategoryID }
+func (m Model) OriginalCategoryName() *string   { return m.originalCategoryName }
+func (m Model) OriginalCategorySortOrder() *int { return m.originalCategorySortOrder }
+func (m Model) IsSubstituted() bool             { return m.originalName != nil }

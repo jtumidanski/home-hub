@@ -17,6 +17,13 @@ type RestModel struct {
 	Position          int        `json:"position"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
+
+	IsSubstituted             bool       `json:"is_substituted"`
+	OriginalName              *string    `json:"original_name"`
+	OriginalQuantity          *string    `json:"original_quantity"`
+	OriginalCategoryId        *uuid.UUID `json:"original_category_id"`
+	OriginalCategoryName      *string    `json:"original_category_name"`
+	OriginalCategorySortOrder *int       `json:"original_category_sort_order"`
 }
 
 func (r RestModel) GetName() string        { return "shopping-items" }
@@ -39,6 +46,13 @@ type NestedRestModel struct {
 	Position          int        `json:"position"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
+
+	IsSubstituted             bool       `json:"is_substituted"`
+	OriginalName              *string    `json:"original_name"`
+	OriginalQuantity          *string    `json:"original_quantity"`
+	OriginalCategoryId        *uuid.UUID `json:"original_category_id"`
+	OriginalCategoryName      *string    `json:"original_category_name"`
+	OriginalCategorySortOrder *int       `json:"original_category_sort_order"`
 }
 
 type CreateRequest struct {
@@ -93,6 +107,13 @@ func Transform(m Model) (RestModel, error) {
 		Position:          m.Position(),
 		CreatedAt:         m.CreatedAt(),
 		UpdatedAt:         m.UpdatedAt(),
+
+		IsSubstituted:             m.IsSubstituted(),
+		OriginalName:              m.OriginalName(),
+		OriginalQuantity:          m.OriginalQuantity(),
+		OriginalCategoryId:        m.OriginalCategoryID(),
+		OriginalCategoryName:      m.OriginalCategoryName(),
+		OriginalCategorySortOrder: m.OriginalCategorySortOrder(),
 	}, nil
 }
 
@@ -108,6 +129,13 @@ func TransformNested(m Model) NestedRestModel {
 		Position:          m.Position(),
 		CreatedAt:         m.CreatedAt(),
 		UpdatedAt:         m.UpdatedAt(),
+
+		IsSubstituted:             m.IsSubstituted(),
+		OriginalName:              m.OriginalName(),
+		OriginalQuantity:          m.OriginalQuantity(),
+		OriginalCategoryId:        m.OriginalCategoryID(),
+		OriginalCategoryName:      m.OriginalCategoryName(),
+		OriginalCategorySortOrder: m.OriginalCategorySortOrder(),
 	}
 }
 
