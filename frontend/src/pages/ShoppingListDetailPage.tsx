@@ -9,7 +9,10 @@ import {
   Archive,
   Trash2,
   FileDown,
+  ArrowLeftRight,
 } from "lucide-react";
+import { ShoppingItemActions } from "@/components/features/shopping/shopping-item-actions";
+import { SubstituteItemDialog } from "@/components/features/shopping/substitute-item-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/common/page-header";
@@ -29,6 +32,7 @@ import {
   useShoppingList,
   useAddShoppingItem,
   useRemoveShoppingItem,
+  useRemoveShoppingItemSubstitution,
   useCheckShoppingItem,
   useUncheckAllItems,
   useArchiveShoppingList,
@@ -76,6 +80,7 @@ export function ShoppingListDetailPage() {
   const [quickAdd, setQuickAdd] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
+  const [substituting, setSubstituting] = useState<NestedShoppingItem | null>(null);
 
   const { data: listData, isLoading } = useShoppingList(id ?? null);
   const { data: plansData } = usePlans();
@@ -85,6 +90,7 @@ export function ShoppingListDetailPage() {
 
   const addItem = useAddShoppingItem(id ?? "");
   const removeItem = useRemoveShoppingItem(id ?? "");
+  const removeSubstitution = useRemoveShoppingItemSubstitution(id ?? "");
   const checkItem = useCheckShoppingItem(id ?? "");
   const uncheckAll = useUncheckAllItems(id ?? "");
   const archiveList = useArchiveShoppingList();
@@ -307,6 +313,13 @@ export function ShoppingListDetailPage() {
                   );
                   const label = (
                     <span className="flex-1 min-w-0">
+                      {item.is_substituted && (
+                        <ArrowLeftRight
+                          aria-label="Substituted"
+                          role="img"
+                          className="mr-1 inline size-3.5 text-muted-foreground"
+                        />
+                      )}
                       <span
                         className={cn(
                           "text-[17px] md:text-sm",
@@ -320,36 +333,42 @@ export function ShoppingListDetailPage() {
                           {item.quantity}
                         </Badge>
                       )}
+                      {item.is_substituted && (
+                        <span className="block text-xs text-muted-foreground">
+                          for: {item.original_name}
+                          {item.original_quantity ? ` · ${item.original_quantity}` : ""}
+                        </span>
+                      )}
                     </span>
                   );
+                  const actions = (
+                    <ShoppingItemActions
+                      item={item}
+                      onSubstitute={setSubstituting}
+                      onRemoveSubstitution={(itemId) => removeSubstitution.mutate(itemId)}
+                      onDelete={(itemId) => removeItem.mutate(itemId)}
+                    />
+                  );
                   return interactive ? (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={item.checked}
-                      className={rowClass}
-                      onClick={() => checkItem.mutate({ itemId: item.id, checked: !item.checked })}
-                    >
-                      {box}
-                      {label}
-                    </button>
+                    <div key={item.id} className="flex items-center">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={item.checked}
+                        className={cn(rowClass, "flex-1")}
+                        onClick={() => checkItem.mutate({ itemId: item.id, checked: !item.checked })}
+                      >
+                        {box}
+                        {label}
+                      </button>
+                      {actions}
+                    </div>
                   ) : (
                     <div key={item.id} className={cn(rowClass, "hover:bg-accent/30")}>
                       {box}
                       {showBox && item.checked && <span className="sr-only">Checked:</span>}
                       {label}
-                      {!shoppingMode && !isArchived && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="flex-shrink-0"
-                          aria-label={`Remove ${item.name}`}
-                          onClick={() => removeItem.mutate(item.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
+                      {!isArchived && actions}
                     </div>
                   );
                 })}
@@ -373,6 +392,14 @@ export function ShoppingListDetailPage() {
           </Button>
         </div>
       )}
+
+      <SubstituteItemDialog
+        listId={id ?? ""}
+        item={substituting}
+        onOpenChange={(open) => {
+          if (!open) setSubstituting(null);
+        }}
+      />
 
       {/* Finish Shopping Confirmation */}
       <Dialog open={showFinishConfirm} onOpenChange={(o) => !o && setShowFinishConfirm(false)}>

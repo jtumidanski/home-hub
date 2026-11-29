@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 const mockCheckMutate = vi.fn();
 const mockUncheckMutate = vi.fn();
 const mockUseShoppingList = vi.fn();
+const mockRemoveSubMutate = vi.fn();
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
@@ -22,6 +23,12 @@ vi.mock("@/lib/hooks/api/use-shopping", () => ({
   useUnarchiveShoppingList: () => ({ mutate: vi.fn() }),
   useDeleteShoppingList: () => ({ mutate: vi.fn() }),
   useImportMealPlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useSubstituteShoppingItem: () => ({ mutate: vi.fn(), isPending: false }),
+  useRemoveShoppingItemSubstitution: () => ({ mutate: mockRemoveSubMutate }),
+}));
+
+vi.mock("@/lib/hooks/api/use-ingredient-categories", () => ({
+  useIngredientCategories: () => ({ data: { data: [] } }),
 }));
 
 vi.mock("@/lib/hooks/api/use-meals", () => ({
@@ -39,6 +46,9 @@ const ITEMS = [
     category_sort_order: 1,
     checked: false,
     position: 0,
+    is_substituted: false,
+    original_name: null,
+    original_quantity: null,
   },
   {
     id: "i2",
@@ -48,6 +58,21 @@ const ITEMS = [
     category_sort_order: 1,
     checked: true,
     position: 1,
+    is_substituted: false,
+    original_name: null,
+    original_quantity: null,
+  },
+  {
+    id: "i3",
+    name: "shallots",
+    quantity: "1 cup",
+    category_name: "Dairy",
+    category_sort_order: 1,
+    checked: true,
+    position: 2,
+    is_substituted: true,
+    original_name: "red onion",
+    original_quantity: "1 cup",
   },
 ];
 
@@ -113,9 +138,9 @@ describe("ShoppingListDetailPage — row behavior", () => {
     expect(mockCheckMutate).toHaveBeenCalledWith({ itemId: "i1", checked: true });
   });
 
-  it("gives edit-mode remove buttons an accessible name", () => {
+  it("gives edit-mode action menus an accessible name", () => {
     renderPage();
-    expect(screen.getByRole("button", { name: "Remove Milk" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions for Milk" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to lists" })).toBeInTheDocument();
   });
 
@@ -124,6 +149,56 @@ describe("ShoppingListDetailPage — row behavior", () => {
     renderPage();
     await userEvent.click(screen.getByText("Milk"));
     expect(mockCheckMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe("ShoppingListDetailPage — substitution", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseShoppingList.mockReturnValue(mockList("active"));
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.setPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('renders "for: red onion · 1 cup" and the Substituted indicator on a checked substituted item', () => {
+    renderPage();
+    const forLine = screen.getByText(/for: red onion · 1 cup/);
+    expect(forLine).toBeInTheDocument();
+    expect(forLine).not.toHaveClass("line-through");
+    expect(screen.getByLabelText("Substituted")).toBeInTheDocument();
+  });
+
+  it("offers Remove substitution only for substituted items and calls the mutation", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for shallots" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Remove substitution/ }));
+    expect(mockRemoveSubMutate).toHaveBeenCalledWith("i3");
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Milk" }));
+    await screen.findByRole("menuitem", { name: /Delete/ });
+    expect(screen.queryByRole("menuitem", { name: /Remove substitution/ })).not.toBeInTheDocument();
+  });
+
+  it("opens the substitute dialog from the actions menu", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Milk" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Substitute/ }));
+    expect(await screen.findByText("Substitute item")).toBeVisible();
+  });
+
+  it("renders the actions menu in shopping mode without nesting it inside the checkbox", async () => {
+    renderPage();
+    await userEvent.click(screen.getByText("Start Shopping"));
+    expect(screen.getByRole("button", { name: "Actions for Milk" })).toBeInTheDocument();
+    expect(within(screen.getByRole("checkbox", { name: /Milk/ })).queryByRole("button")).toBeNull();
+  });
+
+  it("hides item actions on archived lists", () => {
+    mockUseShoppingList.mockReturnValue(mockList("archived"));
+    renderPage();
+    expect(screen.queryByRole("button", { name: /Actions for/ })).toBeNull();
   });
 });
 
@@ -142,7 +217,7 @@ describe("ShoppingListDetailPage — sticky mobile progress header", () => {
     renderPage();
     await userEvent.click(screen.getByText("Start Shopping"));
     const header = screen.getByTestId("mobile-shopping-progress");
-    expect(within(header).getByText("1 of 2 items")).toBeInTheDocument();
+    expect(within(header).getByText("2 of 3 items")).toBeInTheDocument();
     expect(within(header).getByText("Back to Edit")).toBeInTheDocument();
   });
 
