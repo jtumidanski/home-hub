@@ -425,3 +425,67 @@ func (p *Processor) autoCategorizeUpdate(input *item.UpdateInput, accessToken st
 	}
 	input.CategoryID = lookup.CategoryID
 }
+
+// SubstituteItem replaces the item's name (and optionally its category) with a
+// substitute. The list must be modifiable. The category is resolved from the
+// explicit categoryID, else from a recipe-service lookup of the new name.
+func (p *Processor) SubstituteItem(listID, itemID uuid.UUID, name string, categoryID *uuid.UUID, accessToken string) (item.Model, error) {
+	if err := p.validateListModifiable(listID); err != nil {
+		return item.Model{}, err
+	}
+	ref := p.resolveSubstituteCategory(listID, itemID, name, categoryID, accessToken)
+	itemProc := item.NewProcessor(p.l, p.ctx, p.db)
+	return itemProc.Substitute(listID, itemID, item.SubstituteInput{Name: name, Category: ref})
+}
+
+// RemoveItemSubstitution restores the item's original name and category.
+func (p *Processor) RemoveItemSubstitution(listID, itemID uuid.UUID) (item.Model, error) {
+	if err := p.validateListModifiable(listID); err != nil {
+		return item.Model{}, err
+	}
+	itemProc := item.NewProcessor(p.l, p.ctx, p.db)
+	return itemProc.RemoveSubstitution(listID, itemID)
+}
+
+// resolveSubstituteCategory returns the category to apply for a substitution,
+// or nil to keep the item's current category.
+func (p *Processor) resolveSubstituteCategory(listID, itemID uuid.UUID, name string, categoryID *uuid.UUID, accessToken string) *item.CategoryRef {
+	tenantID, householdID := p.tenantHeaders()
+	id := categoryID
+	if id == nil {
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" || p.recipeClient == nil {
+			return nil
+		}
+		lookup, matched, err := p.recipeClient.LookupIngredient(trimmed, accessToken, tenantID, householdID)
+		if err != nil {
+			p.l.WithError(err).WithFields(logrus.Fields{
+				"list_id":   listID,
+				"item_id":   itemID,
+				"item_name": trimmed,
+			}).Warn("Recipe ingredient lookup failed on substitution; category will be unchanged")
+			return nil
+		}
+		if !matched || lookup.CategoryID == nil {
+			return nil
+		}
+		id = lookup.CategoryID
+	}
+
+	ref := &item.CategoryRef{ID: id}
+	if p.catClient == nil {
+		return ref
+	}
+	cat, err := p.catClient.GetCategory(*id, accessToken, tenantID, householdID)
+	if err != nil {
+		p.l.WithError(err).WithFields(logrus.Fields{
+			"list_id":     listID,
+			"item_id":     itemID,
+			"category_id": *id,
+		}).Warn("Failed to enrich substitute category; item will store category_id without name/sort order")
+		return ref
+	}
+	ref.Name = &cat.Name
+	ref.SortOrder = &cat.SortOrder
+	return ref
+}
