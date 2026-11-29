@@ -53,3 +53,33 @@ Task 4: complete (commits 044a684..6ac7d35)
 Parked (T4 review, non-blocking): lookup-miss/error tests don't assert the recipe stub was hit; Warn log fields unasserted; case-only no-op substitute still calls recipe lookup before the 422 (matches design).
 Note for next context: run every gate as `PATH=/opt/homebrew/bin:$PATH tools/verify.sh …` (see ruling above). Briefs for Tasks 5-8 not yet generated; append a `### Files` block to each. Gate fully reconciled through 6ac7d35.
 Handoff after Task 4 (4 tasks this session)
+Ruling: this host runs bash 5.2 natively (no /opt/homebrew); gates from Task 5 on run plain `tools/verify.sh` — cost if wrong: an ERROR gate, re-run.
+Task 5: implementer DONE commit 7624ee8 (base 7a9390c). Routes follow design §5.5: POST and DELETE `/shopping/lists/{id}/items/{itemId}/substitution`, both 200 with `shopping-items`. (Controller's Files block wrongly said PATCH; design wins.) No report file written; the hand-back is the report.
+Agent: Task 5 type=task-implementer model=sonnet status=DONE commit=7624ee8
+Gate 6ac7d35..7624ee8: launched.
+Agent: Task 5 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 5: complete (commits 7a9390c..7624ee8)
+Parked (T5 review, non-blocking): recipe stub always returns 404, so there is no HTTP-level category-resolution test (covered in T4 processor tests).
+Gate 6ac7d35..7624ee8: PASS (pins build vet). last-gated=7624ee8
+Note: `go.work.sum` shows an uncommitted +2 line diff (go toolchain side effect); left uncommitted, not task scope.
+Task 6: implementer DONE_WITH_CONCERNS commit 9d8914b (base 7624ee8); no red run captured; ran `npm ci` in frontend (gitignored). No report file; hand-back is the report.
+Agent: Task 6 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=9d8914b
+Gate 7624ee8..9d8914b: PASS (pins build vet; frontend legs skipped under --quick). last-gated=9d8914b
+Agent: Task 6 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 6: complete (commits 7624ee8..9d8914b)
+Parked (T6 review, non-blocking): removeSubstitution test doesn't assert setTenant; hooks untested (brief didn't ask); fixtures not grepped for missing new fields (tsc clean).
+Task 7: implementer DONE_WITH_CONCERNS commit c0faacd (base 9d8914b).
+Ruling: the brief's helper-text formula `original_quantity ?? quantity` contradicts its own test case (substituted, original_quantity null → no "·"); the implementation uses `is_substituted ? original_quantity : quantity` — the test case decides, same as the T2 ruling — cost if wrong: one-line display change.
+Agent: Task 7 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=c0faacd
+Gate 9d8914b..c0faacd: PASS (pins build vet; frontend legs skipped under --quick). last-gated=c0faacd
+Agent: Task 7 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 7: complete (commits 9d8914b..c0faacd)
+Parked (T7 review, non-blocking): Radix polyfills on HTMLElement.prototype are not restored (vitest per-file isolation contains them); the form resets only when item.id changes, so the parent must null `item` on close (carried into the T8 brief).
+Task 8: implementer DONE_WITH_CONCERNS commit facca76 (base c0faacd); no red run captured; full frontend vitest passed (178 files / 1137 tests), tsc clean, lint 0 errors (1 pre-existing warning in new-dashboard-modal.tsx).
+Agent: Task 8 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=facca76
+Gate c0faacd..facca76: PASS (pins build vet; frontend legs skipped under --quick). last-gated=facca76
+Agent: Task 8 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 8: complete (commits c0faacd..facca76)
+Parked (T8 review, non-blocking): page-test Radix polyfills not restored in afterEach (ruled non-blocking, per-file isolation); the "for:" test checks only the for-line for line-through.
+Note for next context: Task 9 is executed as branch-end per the earlier ruling — start Step 5 item 1 (merge main), then flagless verify (it is the first run of the frontend legs on this branch), then the PRD §10 tick commit, then review. Gates on this host run plain `tools/verify.sh` (bash 5.2). `go.work.sum` has a stray uncommitted +2 line diff; it may block merge-main, so resolve it first (inspect it, then commit or restore it).
+Handoff after Task 8 (4 tasks this session)
