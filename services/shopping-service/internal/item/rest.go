@@ -74,6 +74,23 @@ func (r *CreateRequest) SetID(id string) error {
 	return err
 }
 
+type SubstituteRequest struct {
+	Id         uuid.UUID  `json:"-"`
+	Name       string     `json:"name"`
+	CategoryId *uuid.UUID `json:"category_id,omitempty"`
+}
+
+func (r SubstituteRequest) GetName() string { return "shopping-item-substitutions" }
+func (r SubstituteRequest) GetID() string   { return r.Id.String() }
+func (r *SubstituteRequest) SetID(id string) error {
+	if id == "" {
+		return nil
+	}
+	var err error
+	r.Id, err = uuid.Parse(id)
+	return err
+}
+
 type UpdateRequest struct {
 	Id         uuid.UUID  `json:"-"`
 	Name       *string    `json:"name,omitempty"`

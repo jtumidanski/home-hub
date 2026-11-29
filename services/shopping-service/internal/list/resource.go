@@ -29,6 +29,7 @@ func InitializeRoutes(db *gorm.DB, categoryServiceURL, recipeServiceURL string) 
 		rihUnarchive := server.RegisterInputHandler[UnarchiveRequest](l)(si)
 		rihItemCreate := server.RegisterInputHandler[item.CreateRequest](l)(si)
 		rihItemUpdate := server.RegisterInputHandler[item.UpdateRequest](l)(si)
+		rihItemSubstitute := server.RegisterInputHandler[item.SubstituteRequest](l)(si)
 		rihItemCheck := server.RegisterInputHandler[item.CheckRequest](l)(si)
 		rihUncheckAll := server.RegisterInputHandler[UncheckAllRequest](l)(si)
 		rihImport := server.RegisterInputHandler[ImportRequest](l)(si)
@@ -45,6 +46,8 @@ func InitializeRoutes(db *gorm.DB, categoryServiceURL, recipeServiceURL string) 
 		api.HandleFunc("/shopping/lists/{id}/items/{itemId}", rihItemUpdate("UpdateShoppingItem", updateItemHandler(db, catClient, recipeClient))).Methods(http.MethodPatch)
 		api.HandleFunc("/shopping/lists/{id}/items/{itemId}", rh("RemoveShoppingItem", removeItemHandler(db, catClient, recipeClient))).Methods(http.MethodDelete)
 		api.HandleFunc("/shopping/lists/{id}/items/{itemId}/check", rihItemCheck("CheckShoppingItem", checkItemHandler(db, catClient, recipeClient))).Methods(http.MethodPatch)
+		api.HandleFunc("/shopping/lists/{id}/items/{itemId}/substitution", rihItemSubstitute("SubstituteShoppingItem", substituteItemHandler(db, catClient, recipeClient))).Methods(http.MethodPost)
+		api.HandleFunc("/shopping/lists/{id}/items/{itemId}/substitution", rh("RemoveShoppingItemSubstitution", removeItemSubstitutionHandler(db, catClient, recipeClient))).Methods(http.MethodDelete)
 		api.HandleFunc("/shopping/lists/{id}/items/uncheck-all", rihUncheckAll("UncheckAllItems", uncheckAllHandler(db, catClient, recipeClient))).Methods(http.MethodPost)
 
 		api.HandleFunc("/shopping/lists/{id}/import/meal-plan", rihImport("ImportMealPlan", importHandler(db, catClient, recipeClient))).Methods(http.MethodPost)
@@ -382,6 +385,74 @@ func removeItemHandler(db *gorm.DB, catClient *categoryclient.Client, recipeClie
 						return
 					}
 					w.WriteHeader(http.StatusNoContent)
+				}
+			})
+		})
+	}
+}
+
+// writeSubstitutionError maps substitution errors to HTTP responses. Unknown
+// errors are logged with the list and item ids and returned as 500.
+func writeSubstitutionError(d *server.HandlerDependency, w http.ResponseWriter, err error, listID, itemID uuid.UUID, msg string) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		server.WriteError(w, http.StatusNotFound, "Not Found", "Shopping list not found")
+	case errors.Is(err, item.ErrNotFound):
+		server.WriteError(w, http.StatusNotFound, "Not Found", "Item not found")
+	case errors.Is(err, ErrArchived):
+		server.WriteError(w, http.StatusConflict, "Conflict", "Cannot modify archived list")
+	case errors.Is(err, item.ErrNotSubstituted):
+		server.WriteError(w, http.StatusConflict, "Conflict", "Item is not substituted")
+	case errors.Is(err, item.ErrNameRequired), errors.Is(err, item.ErrNameTooLong), errors.Is(err, item.ErrSubstituteSameAsOriginal):
+		server.WriteError(w, http.StatusUnprocessableEntity, "Validation Failed", err.Error())
+	default:
+		d.Logger().WithError(err).WithFields(logrus.Fields{"list_id": listID, "item_id": itemID}).Error(msg)
+		server.WriteError(w, http.StatusInternalServerError, "Error", "")
+	}
+}
+
+func substituteItemHandler(db *gorm.DB, catClient *categoryclient.Client, recipeClient *recipeclient.Client) server.InputHandler[item.SubstituteRequest] {
+	return func(d *server.HandlerDependency, c *server.HandlerContext, input item.SubstituteRequest) http.HandlerFunc {
+		return server.ParseID("id", func(listID uuid.UUID) http.HandlerFunc {
+			return server.ParseID("itemId", func(itemID uuid.UUID) http.HandlerFunc {
+				return func(w http.ResponseWriter, r *http.Request) {
+					proc := NewProcessor(d.Logger(), r.Context(), db, catClient, recipeClient)
+					m, err := proc.SubstituteItem(listID, itemID, input.Name, input.CategoryId, accessTokenCookie(r))
+					if err != nil {
+						writeSubstitutionError(d, w, err, listID, itemID, "Failed to substitute shopping item")
+						return
+					}
+					rest, err := item.Transform(m)
+					if err != nil {
+						d.Logger().WithError(err).Error("Creating REST model.")
+						server.WriteError(w, http.StatusInternalServerError, "Error", "")
+						return
+					}
+					server.MarshalResponse[item.RestModel](d.Logger())(w)(c.ServerInformation())(map[string][]string{})(rest)
+				}
+			})
+		})
+	}
+}
+
+func removeItemSubstitutionHandler(db *gorm.DB, catClient *categoryclient.Client, recipeClient *recipeclient.Client) server.GetHandler {
+	return func(d *server.HandlerDependency, c *server.HandlerContext) http.HandlerFunc {
+		return server.ParseID("id", func(listID uuid.UUID) http.HandlerFunc {
+			return server.ParseID("itemId", func(itemID uuid.UUID) http.HandlerFunc {
+				return func(w http.ResponseWriter, r *http.Request) {
+					proc := NewProcessor(d.Logger(), r.Context(), db, catClient, recipeClient)
+					m, err := proc.RemoveItemSubstitution(listID, itemID)
+					if err != nil {
+						writeSubstitutionError(d, w, err, listID, itemID, "Failed to remove item substitution")
+						return
+					}
+					rest, err := item.Transform(m)
+					if err != nil {
+						d.Logger().WithError(err).Error("Creating REST model.")
+						server.WriteError(w, http.StatusInternalServerError, "Error", "")
+						return
+					}
+					server.MarshalResponse[item.RestModel](d.Logger())(w)(c.ServerInformation())(map[string][]string{})(rest)
 				}
 			})
 		})

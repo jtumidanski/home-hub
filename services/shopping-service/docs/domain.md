@@ -60,6 +60,8 @@ The model is immutable. Fields are private with getter methods. `WithCounts` ret
 | RemoveItem(listID, itemID) | Validates list is not archived, deletes item |
 | CheckItem(listID, itemID, checked) | Validates list is not archived, sets item checked state |
 | UncheckAllItems(listID) | Validates list is not archived, unchecks all items in list |
+| SubstituteItem(listID, itemID, name, categoryID, accessToken) | Validates list is not archived, resolves the substitute's category, applies the substitution |
+| RemoveItemSubstitution(listID, itemID) | Validates list is not archived, restores the original item |
 | ImportFromMealPlan(listID, planID, accessToken) | Validates list is not archived, fetches ingredients from recipe service, resolves categories, creates items |
 
 > Cross-service calls forward the caller's `access_token` cookie rather than an `Authorization` header — recipe-service and category-service both authenticate via the cookie set by auth-service.
@@ -89,13 +91,30 @@ Represents a single item on a shopping list. Items have optional quantity, categ
 | position | int | Sort position within the list |
 | createdAt | time.Time | Creation timestamp |
 | updatedAt | time.Time | Last update timestamp |
+| originalName | *string | Name before the first substitution; nil when not substituted |
+| originalQuantity | *string | Quantity snapshot taken at first substitution |
+| originalCategoryID | *UUID | Category reference snapshot taken at first substitution |
+| originalCategoryName | *string | Category name snapshot taken at first substitution |
+| originalCategorySortOrder | *int | Category sort order snapshot taken at first substitution |
 
-The model is immutable with private fields and getter methods.
+The model is immutable with private fields and getter methods. `IsSubstituted()` is derived from `originalName`.
 
 ### Invariants
 
 - Name is required
 - Name must not exceed 255 characters
+- `substituted <=> original_name is non-null`; an empty `original_name` is never persisted
+
+### Substitution
+
+A shopper can swap an item for a substitute at the store and later undo the swap.
+
+- The first substitution snapshots the current name, quantity, and category into the `original_*` fields. Repeated substitutions replace the name but keep the original snapshot.
+- A substitute name is trimmed, required, and at most 255 characters. It must differ (case-insensitive, trimmed) from the original name, or `ErrSubstituteSameAsOriginal` is returned.
+- Quantity is unchanged by a substitution.
+- Category: an explicit `category_id` is resolved through category-service. Otherwise the substitute name is looked up in recipe-service (ingredient lookup) and its category used. If neither yields a category, the item keeps its current category.
+- Removing a substitution restores the original name, quantity, and category and clears all `original_*` fields. Removing on a non-substituted item returns `ErrNotSubstituted`.
+- Both operations require the list to be modifiable (not archived), and the item must belong to the list in the path.
 
 ### Processors
 
@@ -109,3 +128,5 @@ The model is immutable with private fields and getter methods.
 | Delete(id) | Hard-deletes an item |
 | Check(id, checked) | Sets the checked state of an item |
 | UncheckAll(listID) | Bulk-unchecks all items for a list |
+| Substitute(listID, id, input) | Applies a substitution to an item scoped by list; snapshots originals on first substitution |
+| RemoveSubstitution(listID, id) | Restores the original name, quantity, and category of a substituted item |

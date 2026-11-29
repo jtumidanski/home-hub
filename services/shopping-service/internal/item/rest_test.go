@@ -229,3 +229,12 @@ func TestNestedRestModel_JSONNulls(t *testing.T) {
 	assert.Contains(t, string(b), `"original_name":null`)
 	assert.Contains(t, string(b), `"is_substituted":false`)
 }
+
+func TestSubstituteRequest_JSONAPIInterface(t *testing.T) {
+	var r SubstituteRequest
+	assert.Equal(t, "shopping-item-substitutions", r.GetName())
+	require.NoError(t, r.SetID(""))
+	id := uuid.New()
+	require.NoError(t, r.SetID(id.String()))
+	assert.Equal(t, id.String(), r.GetID())
+}

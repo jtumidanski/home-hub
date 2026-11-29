@@ -77,6 +77,14 @@ JSON:API `shopping-lists` resource with an `items` field containing an array of 
 | position | int | Sort position |
 | created_at | string | ISO 8601 timestamp |
 | updated_at | string | ISO 8601 timestamp |
+| is_substituted | bool | True when the item has been substituted (always present) |
+| original_name | string/null | Name before substitution |
+| original_quantity | string/null | Quantity before substitution |
+| original_category_id | UUID/null | Category before substitution |
+| original_category_name | string/null | Category name before substitution |
+| original_category_sort_order | int/null | Category sort order before substitution |
+
+The `original_*` fields are `null` when the item is not substituted. They are read-only and cannot be set through the create or update endpoints.
 
 **Errors**
 
@@ -288,6 +296,61 @@ Toggle the checked state of a shopping item.
 |---|---|
 | 404 | List or item not found |
 | 409 | List is archived |
+
+---
+
+### POST /shopping/lists/{id}/items/{itemId}/substitution
+
+Substitute an item with a different product. The first substitution records the original name, quantity, and category.
+
+**Parameters**
+
+| Name | In | Type | Description |
+|---|---|---|---|
+| id | path | UUID | Shopping list ID |
+| itemId | path | UUID | Item ID |
+
+**Request** (JSON:API resource type: `shopping-item-substitutions`)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| name | string | yes | Substitute name (max 255 characters, must differ from the original name ignoring case and surrounding whitespace) |
+| category_id | UUID | no | Explicit category; otherwise resolved from the substitute name, else the current category is kept |
+
+**Response**: `200` with the updated `shopping-items` resource.
+
+**Errors**
+
+| Status | Condition |
+|---|---|
+| 400 | Malformed request body |
+| 404 | List not found, or item not found in this list |
+| 409 | List is archived |
+| 422 | Name is empty, exceeds 255 characters, or matches the original name |
+| 500 | Unexpected failure |
+
+---
+
+### DELETE /shopping/lists/{id}/items/{itemId}/substitution
+
+Undo a substitution, restoring the original name, quantity, and category.
+
+**Parameters**
+
+| Name | In | Type | Description |
+|---|---|---|---|
+| id | path | UUID | Shopping list ID |
+| itemId | path | UUID | Item ID |
+
+**Response**: `200` with the updated `shopping-items` resource (`is_substituted` false, `original_*` null).
+
+**Errors**
+
+| Status | Condition |
+|---|---|
+| 404 | List not found, or item not found in this list |
+| 409 | List is archived, or item is not substituted |
+| 500 | Unexpected failure |
 
 ---
 
