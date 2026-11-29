@@ -72,7 +72,9 @@ func (b *Builder) SetUpdatedAt(t time.Time) *Builder           { b.updatedAt = t
 func (b *Builder) SetOriginalName(v *string) *Builder          { b.originalName = v; return b }
 func (b *Builder) SetOriginalQuantity(v *string) *Builder      { b.originalQuantity = v; return b }
 func (b *Builder) SetOriginalCategoryID(v *uuid.UUID) *Builder { b.originalCategoryID = v; return b }
-func (b *Builder) SetOriginalCategoryName(v *string) *Builder  { b.originalCategoryName = v; return b }
+
+func (b *Builder) SetOriginalCategoryName(v *string) *Builder { b.originalCategoryName = v; return b }
+
 func (b *Builder) SetOriginalCategorySortOrder(v *int) *Builder {
 	b.originalCategorySortOrder = v
 	return b
