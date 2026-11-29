@@ -84,3 +84,11 @@ Parked (T8 review, non-blocking): page-test Radix polyfills not restored in afte
 Note for next context: Task 9 is executed as branch-end per the earlier ruling — start Step 5 item 1 (merge main), then flagless verify (it is the first run of the frontend legs on this branch), then the PRD §10 tick commit, then review. Gates on this host run plain `tools/verify.sh` (bash 5.2). `go.work.sum` has a stray uncommitted +2 line diff; it may block merge-main, so resolve it first (inspect it, then commit or restore it).
 Handoff after Task 8 (4 tasks this session)
 Branch end: merge-main up-to-date
+Ruling: Plan Task 9 Step 3 (PRD §10 tick) landed as 20e8ca4 before the flagless verify, so the verify judges the final head; the "flagless verify exits 0" box stays unticked until the gate passes — cost if wrong: one docs-only commit.
+Agent: Branch-end type=plan-adherence-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Agent: Branch-end type=backend-guidelines-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Agent: Branch-end type=frontend-guidelines-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (branch-end review, non-blocking): substitution validation returns 422 not 400 (DOM-17), as the PRD/design require; item/substitution_test.go is mostly sequential subtests, not table-driven; no processor-level NULL-category restore test (model level covers it); shopping-item-actions.tsx is tested only through page tests; page checks original_quantity truthiness while the dialog checks `!== null`; plan.md step checkboxes are unticked (the ledger holds the state).
+Branch end: review APPROVED
+Note for next context: flagless verify was launched on head 20e8ca4 and logs to /tmp/verify-task-059-shopping-item-substitution-20e8ca4.log. If that log has an `EXIT=` line, reconcile from it; otherwise re-run it. The review artifact docs/tasks/task-059-shopping-item-substitution/audit.md is still uncommitted, so the verified head stays 20e8ca4. After verify PASS, tick the last PRD §10 box and commit it together with audit.md as a docs commit; it touches docs/tasks only. Then open the PR (Step 5 item 4).
+Handoff after branch end (verify unreconciled)
