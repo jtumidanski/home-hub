@@ -318,33 +318,33 @@ Errors:
 
 ## 10. Acceptance Criteria
 
-- [ ] `shopping_items` has the five nullable `original_*` columns after service
+- [x] `shopping_items` has the five nullable `original_*` columns after service
       start. Existing items load as `is_substituted: false`.
-- [ ] `POST …/items/{itemId}/substitution` with `{name: "shallots"}` on
+- [x] `POST …/items/{itemId}/substitution` with `{name: "shallots"}` on
       "red onion / 1 cup" returns `name: "shallots"`, `quantity: "1 cup"`,
       `is_substituted: true`, `original_name: "red onion"`,
       `original_quantity: "1 cup"`.
-- [ ] When `category_id` is omitted, the substitute's category comes from the
+- [x] When `category_id` is omitted, the substitute's category comes from the
       auto-categorize lookup. When no match is found, the prior category is
       kept.
-- [ ] When `category_id` is supplied, it is used and enriched with name and
+- [x] When `category_id` is supplied, it is used and enriched with name and
       sort order.
-- [ ] Substituting again (shallots → leeks) keeps `original_name: "red onion"`.
-- [ ] A substitute name equal to the original (case-insensitive, trimmed)
+- [x] Substituting again (shallots → leeks) keeps `original_name: "red onion"`.
+- [x] A substitute name equal to the original (case-insensitive, trimmed)
       returns 422. Empty or >255-char names return 422.
-- [ ] `DELETE …/substitution` restores name, quantity, and category exactly,
+- [x] `DELETE …/substitution` restores name, quantity, and category exactly,
       even after the quantity was edited via PATCH, and clears all
       `original_*` fields.
-- [ ] `DELETE …/substitution` on an unsubstituted item returns 409. Both
+- [x] `DELETE …/substitution` on an unsubstituted item returns 409. Both
       endpoints return 409 on archived lists and 404 for a missing or
       foreign item.
-- [ ] `checked` and `position` are unchanged by substitute and remove.
-- [ ] PATCH on a substituted item edits current values and leaves the
+- [x] `checked` and `position` are unchanged by substitute and remove.
+- [x] PATCH on a substituted item edits current values and leaves the
       `original_*` fields untouched.
-- [ ] Frontend: Substitute… dialog validates input. A substituted item shows the
+- [x] Frontend: Substitute… dialog validates input. A substituted item shows the
       substitute name plus "for: {original_name} · {original_quantity}" and a
       swap indicator, including when checked. Remove substitution restores the
       item in the UI. Actions are unavailable on archived lists.
-- [ ] shopping-service `docs/domain.md`, `docs/rest.md`, and `docs/storage.md`
+- [x] shopping-service `docs/domain.md`, `docs/rest.md`, and `docs/storage.md`
       are updated.
 - [ ] Flagless `tools/verify.sh` exits 0.

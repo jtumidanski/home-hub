@@ -83,3 +83,4 @@ Task 8: complete (commits c0faacd..facca76)
 Parked (T8 review, non-blocking): page-test Radix polyfills not restored in afterEach (ruled non-blocking, per-file isolation); the "for:" test checks only the for-line for line-through.
 Note for next context: Task 9 is executed as branch-end per the earlier ruling — start Step 5 item 1 (merge main), then flagless verify (it is the first run of the frontend legs on this branch), then the PRD §10 tick commit, then review. Gates on this host run plain `tools/verify.sh` (bash 5.2). `go.work.sum` has a stray uncommitted +2 line diff; it may block merge-main, so resolve it first (inspect it, then commit or restore it).
 Handoff after Task 8 (4 tasks this session)
+Branch end: merge-main up-to-date
