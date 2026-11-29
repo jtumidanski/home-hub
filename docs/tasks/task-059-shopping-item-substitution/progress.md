@@ -101,3 +101,4 @@ Branch end: review APPROVED (fix round 1 a08abcc re-reviewed; earlier full-branc
 Note for next context: flagless verify was launched on head a08abcc and logs to /tmp/verify-task-059-shopping-item-substitution-a08abcc.log. The commit after a08abcc is ledger-only, so that log judges the code head. If the log has an `EXIT=` line, reconcile from it; otherwise re-run it. Then follow the earlier note: tick the last PRD §10 box, commit it together with audit.md (docs only), and open the PR. Leave the `go.work.sum` stray diff uncommitted.
 Handoff after branch end (verify unreconciled)
 Branch end: verify PASS (head a08abcc; /tmp/verify-task-059-shopping-item-substitution-a08abcc.log EXIT=0, all 8 legs PASSED; later commits are ledger/docs-only)
+CI wait: PR #41 head 17c126e
