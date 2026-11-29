@@ -31,6 +31,11 @@
 | position | int | Not null, default `0` |
 | created_at | timestamp | Not null |
 | updated_at | timestamp | Not null |
+| original_name | varchar(255) | Nullable; non-null means the item is substituted |
+| original_quantity | varchar(100) | Nullable |
+| original_category_id | uuid | Nullable |
+| original_category_name | varchar(100) | Nullable |
+| original_category_sort_order | int | Nullable |
 
 ## Relationships
 

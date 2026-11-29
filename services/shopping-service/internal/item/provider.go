@@ -13,6 +13,12 @@ func GetByID(id uuid.UUID) database.EntityProvider[Entity] {
 	})
 }
 
+func GetByIDInList(listID, id uuid.UUID) database.EntityProvider[Entity] {
+	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
+		return db.Where("id = ? AND list_id = ?", id, listID)
+	})
+}
+
 func GetByListID(listID uuid.UUID) database.EntityProvider[[]Entity] {
 	return database.SliceQuery[Entity](func(db *gorm.DB) *gorm.DB {
 		return db.Where("list_id = ?", listID).

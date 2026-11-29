@@ -2,11 +2,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { shoppingService } from "@/services/api/shopping";
 import { useTenant } from "@/context/tenant-context";
-import { getErrorMessage } from "@/lib/api/errors";
+import { getErrorMessage, isValidationError } from "@/lib/api/errors";
 import { shoppingKeys } from "./query-keys";
 import type {
   ShoppingItemCreateAttributes,
   ShoppingItemUpdateAttributes,
+  ShoppingItemSubstituteAttributes,
 } from "@/types/models/shopping";
 
 // --- List Query Hooks ---
@@ -150,6 +151,37 @@ export function useRemoveShoppingItem(listId: string) {
     },
     onError: (error) => {
       toast.error(getErrorMessage(error, "Failed to remove item"));
+    },
+  });
+}
+
+export function useSubstituteShoppingItem(listId: string) {
+  const qc = useQueryClient();
+  const { tenant, household } = useTenant();
+  return useMutation({
+    mutationFn: ({ itemId, attrs }: { itemId: string; attrs: ShoppingItemSubstituteAttributes }) =>
+      shoppingService.substituteItem(tenant!, listId, itemId, attrs),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: shoppingKeys.detail(tenant, household, listId) });
+    },
+    onError: (error) => {
+      if (!isValidationError(error)) {
+        toast.error(getErrorMessage(error, "Failed to substitute item"));
+      }
+    },
+  });
+}
+
+export function useRemoveShoppingItemSubstitution(listId: string) {
+  const qc = useQueryClient();
+  const { tenant, household } = useTenant();
+  return useMutation({
+    mutationFn: (itemId: string) => shoppingService.removeSubstitution(tenant!, listId, itemId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: shoppingKeys.detail(tenant, household, listId) });
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Failed to remove substitution"));
     },
   });
 }

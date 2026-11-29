@@ -5,6 +5,7 @@ import type {
   ShoppingItemCreateAttributes,
   ShoppingItemUpdateAttributes,
   ShoppingItemCheckAttributes,
+  ShoppingItemSubstituteAttributes,
   ShoppingItem,
 } from "@/types/models/shopping";
 import type { Tenant } from "@/types/models/tenant";
@@ -72,6 +73,17 @@ class ShoppingService extends BaseService {
 
   removeItem(tenant: Tenant, listId: string, itemId: string): Promise<void> {
     return this.remove(tenant, `/shopping/lists/${listId}/items/${itemId}`);
+  }
+
+  substituteItem(tenant: Tenant, listId: string, itemId: string, attrs: ShoppingItemSubstituteAttributes): Promise<ApiResponse<ShoppingItem>> {
+    this.setTenant(tenant);
+    return api.post<ApiResponse<ShoppingItem>>(`/shopping/lists/${listId}/items/${itemId}/substitution`, {
+      data: { type: "shopping-item-substitutions", attributes: attrs },
+    });
+  }
+
+  removeSubstitution(tenant: Tenant, listId: string, itemId: string): Promise<void> {
+    return this.remove(tenant, `/shopping/lists/${listId}/items/${itemId}/substitution`);
   }
 
   checkItem(tenant: Tenant, listId: string, itemId: string, attrs: ShoppingItemCheckAttributes): Promise<ApiResponse<ShoppingItem>> {

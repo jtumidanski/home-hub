@@ -1,6 +1,7 @@
 package item
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -172,4 +173,68 @@ func TestTransformSlice(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTransform_Substitution(t *testing.T) {
+	origCat := uuid.New()
+	sub, err := NewBuilder().
+		SetId(uuid.New()).
+		SetName("Oat milk").
+		SetOriginalName(ptr("Milk")).
+		SetOriginalQuantity(ptr("2 L")).
+		SetOriginalCategoryID(&origCat).
+		SetOriginalCategoryName(ptr("Dairy")).
+		SetOriginalCategorySortOrder(ptr(4)).
+		Build()
+	require.NoError(t, err)
+	plain, err := NewBuilder().SetId(uuid.New()).SetName("Milk").Build()
+	require.NoError(t, err)
+
+	t.Run("substituted", func(t *testing.T) {
+		r, err := Transform(sub)
+		require.NoError(t, err)
+		n := TransformNested(sub)
+		assert.True(t, r.IsSubstituted)
+		assert.True(t, n.IsSubstituted)
+		assert.Equal(t, ptr("Milk"), r.OriginalName)
+		assert.Equal(t, ptr("2 L"), r.OriginalQuantity)
+		assert.Equal(t, &origCat, r.OriginalCategoryId)
+		assert.Equal(t, ptr("Dairy"), r.OriginalCategoryName)
+		assert.Equal(t, ptr(4), r.OriginalCategorySortOrder)
+		assert.Equal(t, ptr("Milk"), n.OriginalName)
+		assert.Equal(t, ptr("2 L"), n.OriginalQuantity)
+		assert.Equal(t, &origCat, n.OriginalCategoryId)
+		assert.Equal(t, ptr("Dairy"), n.OriginalCategoryName)
+		assert.Equal(t, ptr(4), n.OriginalCategorySortOrder)
+	})
+
+	t.Run("unsubstituted", func(t *testing.T) {
+		r, err := Transform(plain)
+		require.NoError(t, err)
+		n := TransformNested(plain)
+		assert.False(t, r.IsSubstituted)
+		assert.False(t, n.IsSubstituted)
+		assert.Nil(t, r.OriginalName)
+		assert.Nil(t, n.OriginalName)
+		assert.Nil(t, n.OriginalCategorySortOrder)
+	})
+}
+
+func TestNestedRestModel_JSONNulls(t *testing.T) {
+	plain, err := NewBuilder().SetId(uuid.New()).SetName("Milk").Build()
+	require.NoError(t, err)
+
+	b, err := json.Marshal(TransformNested(plain))
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"original_name":null`)
+	assert.Contains(t, string(b), `"is_substituted":false`)
+}
+
+func TestSubstituteRequest_JSONAPIInterface(t *testing.T) {
+	var r SubstituteRequest
+	assert.Equal(t, "shopping-item-substitutions", r.GetName())
+	require.NoError(t, r.SetID(""))
+	id := uuid.New()
+	require.NoError(t, r.SetID(id.String()))
+	assert.Equal(t, id.String(), r.GetID())
 }

@@ -121,3 +121,39 @@ func TestToEntity(t *testing.T) {
 	assert.Equal(t, now, e.CreatedAt)
 	assert.Equal(t, now, e.UpdatedAt)
 }
+
+func TestEntity_OriginalFieldsRoundTrip(t *testing.T) {
+	t.Run("round-trips original fields", func(t *testing.T) {
+		m, err := NewBuilder().
+			SetName("Oat milk").
+			SetOriginalName(ptr("Milk")).
+			SetOriginalQuantity(ptr("2 L")).
+			SetOriginalCategoryID(ptr(uuid.New())).
+			SetOriginalCategoryName(ptr("Dairy")).
+			SetOriginalCategorySortOrder(ptr(4)).
+			Build()
+		require.NoError(t, err)
+
+		got, err := Make(m.ToEntity())
+		require.NoError(t, err)
+		assert.Equal(t, m, got)
+		assert.True(t, got.IsSubstituted())
+	})
+
+	t.Run("nil originals stay nil", func(t *testing.T) {
+		m, err := NewBuilder().SetName("Milk").Build()
+		require.NoError(t, err)
+
+		e := m.ToEntity()
+		assert.Nil(t, e.OriginalName)
+		assert.Nil(t, e.OriginalQuantity)
+		assert.Nil(t, e.OriginalCategoryId)
+		assert.Nil(t, e.OriginalCategoryName)
+		assert.Nil(t, e.OriginalCategorySortOrder)
+
+		got, err := Make(e)
+		require.NoError(t, err)
+		assert.False(t, got.IsSubstituted())
+		assert.Nil(t, got.OriginalName())
+	})
+}
