@@ -31,6 +31,12 @@ export interface ShoppingItemAttributes {
   category_sort_order: number | null;
   checked: boolean;
   position: number;
+  is_substituted: boolean;
+  original_name: string | null;
+  original_quantity: string | null;
+  original_category_id: string | null;
+  original_category_name: string | null;
+  original_category_sort_order: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +67,11 @@ export interface ShoppingItemUpdateAttributes {
   quantity?: string;
   category_id?: string;
   position?: number;
+}
+
+export interface ShoppingItemSubstituteAttributes {
+  name: string;
+  category_id?: string;
 }
 
 export interface ShoppingItemCheckAttributes {
