@@ -20,7 +20,8 @@ func TestBoxScoreURL(t *testing.T) {
 		{"digits nickname", TeamRef{"SF", "49ers"}, TeamRef{"SEA", "Seahawks"}, "2026-10-04T20:25:00Z", "https://sleeper.com/nfl/scores/sf-49ers-sea-seahawks-2026-10-04", true},
 		{"multi-word and junk", TeamRef{"NYG", " Big  Blue! "}, TeamRef{"NE", "Patriots"}, "2026-10-04T17:00:00Z", "https://sleeper.com/nfl/scores/nyg-big-blue-ne-patriots-2026-10-04", true},
 		{"unknown team", TeamRef{"AFC", "AFC"}, TeamRef{"NFC", "NFC"}, "2026-10-04T17:00:00Z", "", false},
-		{"DST end", TeamRef{"KC", "Chiefs"}, TeamRef{"DEN", "Broncos"}, "2026-11-01T04:30:00Z", "https://sleeper.com/nfl/scores/kc-chiefs-den-broncos-2026-10-31", true},
+		{"DST end (EST after fallback)", TeamRef{"KC", "Chiefs"}, TeamRef{"DEN", "Broncos"}, "2026-11-02T04:30:00Z", "https://sleeper.com/nfl/scores/kc-chiefs-den-broncos-2026-11-01", true},
+		{"DST end (EDT before fallback)", TeamRef{"KC", "Chiefs"}, TeamRef{"DEN", "Broncos"}, "2026-11-01T03:30:00Z", "https://sleeper.com/nfl/scores/kc-chiefs-den-broncos-2026-10-31", true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
