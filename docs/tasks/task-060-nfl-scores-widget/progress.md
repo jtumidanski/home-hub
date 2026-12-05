@@ -86,3 +86,23 @@ Agent: Task 8 type=task-reviewer model=sonnet status=DONE commit=f68266e verdict
 Task 8: complete (commits f283b30..f68266e, review clean)
 Carry-forward: dispatch prompts must explicitly require writing the report/review file. The Task 1 and Task 5 agents skipped it, citing a "no report files" default.
 Handoff after Task 8 (4 plan tasks completed this controller session; last gated f68266e)
+Resumed (session 3) at Task 9. BASE 833f2dd.
+Gate launched: tools/verify.sh --quick --base f68266e (Task 9 range) → /tmp/gate-task-060-9.log
+Agent: Task 9 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=c1f3e49
+Ruling: Task 9's option labels are "LAR"/"SF", not the brief's "Lar"/"Sf". `toTitleCase` only uppercases first letters, so the brief was wrong and the code behaves as designed. The base-ui Checkbox exposes `aria-disabled`, so the test asserts that instead of `toBeDisabled()`. Cost if wrong: two test assertions.
+Agent: Task 9 type=task-reviewer model=sonnet status=DONE commit=c1f3e49 verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (non-blocking, Task 9): there is no assertion that a disabled box re-enables after a deselect. Details in task-9-review.md.
+Task 9: complete (commits 833f2dd..c1f3e49, review clean)
+Gate: f68266e..c1f3e49 PASS (--quick). Last gated: c1f3e49.
+Gate launched: tools/verify.sh --quick --base c1f3e49 (Task 10 range) → /tmp/gate-task-060-10.log
+Agent: Task 10 type=task-implementer model=sonnet status=DONE commit=eccda3a
+Agent: Task 10 type=task-reviewer model=sonnet status=DONE commit=eccda3a verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (non-blocking, Task 10): the error branch has no Card/header wrapper, which is cosmetic. A state with no data, no error and not loading shows the skeleton indefinitely. When a logo is missing, a card shows the abbreviation twice (badge and row text). Details in task-10-review.md.
+Task 10: complete (commits c1f3e49..eccda3a, review clean)
+Gate: c1f3e49..eccda3a PASS (--quick). Last gated: eccda3a.
+Gate launched: tools/verify.sh --quick --base eccda3a (Task 11 range) → /tmp/gate-task-060-11.log
+Agent: Task 11 type=task-implementer model=sonnet status=DONE commit=c4153d3
+Agent: Task 11 type=task-reviewer model=sonnet status=DONE commit=c4153d3 verdict=APPROVED caused-fix=no
+Note: Task 11's reviewer marked the dashboard-service go test not_evaluable because it did not run it. The implementer's report records a PASS for it, and the gate's range covers shared/go/dashboard.
+Task 11: complete (commits eccda3a..c4153d3, review clean)
+Handoff after Task 11 (gate eccda3a..c4153d3 unreconciled; all plan tasks complete — next: re-run the gate, then Step 5 branch end starting at merge-main)
