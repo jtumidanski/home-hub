@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useTenant } from "@/context/tenant-context";
 import { useNflScoreboard } from "@/lib/hooks/api/use-nfl-scoreboard";
 import { isFavoriteGame, sortGames, weekHeading } from "@/lib/sports/nfl-scoreboard";
@@ -100,7 +101,7 @@ export function NflScoreboardWidget({ favoriteTeams, title, columns = "auto" }: 
         </div>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-2">
-        <div className={`min-h-0 flex-1 gap-2 overflow-y-auto grid ${COLUMN_CLASSES[columns] ?? COLUMN_CLASSES.auto}`}>
+        <div className={cn("min-h-0 flex-1 gap-2 overflow-y-auto grid", COLUMN_CLASSES[columns] ?? COLUMN_CLASSES.auto)}>
           {games.length === 0 ? (
             <p className="col-span-full text-sm text-muted-foreground @xl:text-lg">No games this week</p>
           ) : (
