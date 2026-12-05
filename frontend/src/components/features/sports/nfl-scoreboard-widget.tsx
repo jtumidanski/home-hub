@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTenant } from "@/context/tenant-context";
+import { useNflScoreboard } from "@/lib/hooks/api/use-nfl-scoreboard";
+import { isFavoriteGame, sortGames, weekHeading } from "@/lib/sports/nfl-scoreboard";
+import type { NflWeekRef } from "@/types/models/sports";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { WidgetError } from "@/components/features/dashboard-widgets/widget-error";
+import { NflGameCard } from "./nfl-game-card";
+
+export interface NflScoreboardWidgetProps {
+  favoriteTeams: readonly string[];
+  title?: string;
+}
+
+export function NflScoreboardWidget({ favoriteTeams, title }: NflScoreboardWidgetProps) {
+  const [ref, setRef] = useState<NflWeekRef | null>(null);
+  const { household } = useTenant();
+  const timeZone = household?.attributes.timezone;
+  const { data, isLoading, isError, isPlaceholderData } = useNflScoreboard(ref);
+  const attrs = data?.attributes;
+
+  const thisWeek = ref !== null && (
+    <Button variant="outline" size="sm" onClick={() => setRef(null)}>
+      This week
+    </Button>
+  );
+
+  if (!attrs) {
+    if (isError) {
+      return (
+        <div className="flex h-full flex-col gap-2">
+          <WidgetError message="NFL scores unavailable" />
+          {thisWeek}
+        </div>
+      );
+    }
+    if (isLoading || !data) {
+      return (
+        <Card className="@container h-full">
+          <CardHeader className="pb-2">
+            <Skeleton data-slot="skeleton" className="h-4 w-24" />
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Skeleton data-slot="skeleton" className="h-12 w-full" />
+            <Skeleton data-slot="skeleton" className="h-12 w-full" />
+          </CardContent>
+        </Card>
+      );
+    }
+  }
+
+  const games = attrs ? sortGames(attrs.games, favoriteTeams) : [];
+
+  return (
+    <Card className="@container flex h-full min-h-0 flex-col">
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <CardTitle className="font-heading text-lg @xl:text-2xl">{title ?? "NFL"}</CardTitle>
+          {attrs && (
+            <span className="text-sm text-muted-foreground @xl:text-lg">{weekHeading(attrs)}</span>
+          )}
+          <div className="ml-auto flex items-center gap-1">
+            {thisWeek}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Previous week"
+              disabled={!attrs?.previous || isPlaceholderData}
+              onClick={() => attrs?.previous && setRef(attrs.previous)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Next week"
+              disabled={!attrs?.next || isPlaceholderData}
+              onClick={() => attrs?.next && setRef(attrs.next)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+          {games.length === 0 ? (
+            <p className="text-sm text-muted-foreground @xl:text-lg">No games this week</p>
+          ) : (
+            games.map((g) => (
+              <NflGameCard
+                key={g.id}
+                game={g}
+                favorite={isFavoriteGame(g, favoriteTeams)}
+                timeZone={timeZone}
+              />
+            ))
+          )}
+        </div>
+        {attrs && attrs.teamsOnBye.length > 0 && (
+          <p className="text-xs text-muted-foreground @xl:text-base">
+            Bye: {attrs.teamsOnBye.join(", ")}
+          </p>
+        )}
+        {attrs?.stale && (
+          <p className="text-xs text-muted-foreground @xl:text-base">Scores may be delayed</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
