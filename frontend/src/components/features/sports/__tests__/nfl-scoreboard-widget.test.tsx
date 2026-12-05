@@ -137,7 +137,7 @@ describe("NflScoreboardWidget", () => {
 
   it("puts favorite games first", () => {
     render(<NflScoreboardWidget favoriteTeams={["LAR"]} />);
-    const cards = document.querySelectorAll("[tabindex='0']");
+    const cards = document.querySelectorAll("div[tabindex='0']");
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent("LAR");
   });
