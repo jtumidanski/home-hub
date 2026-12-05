@@ -110,12 +110,36 @@ describe("NflScoreboardWidget", () => {
   });
 
   it("shows This week only after navigating and resets on click", () => {
-    render(<NflScoreboardWidget favoriteTeams={[]} />);
+    const { rerender } = render(<NflScoreboardWidget favoriteTeams={[]} />);
     expect(screen.queryByRole("button", { name: "This week" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    setHook({ data: makeBoard({ isCurrent: false }) });
+    rerender(<NflScoreboardWidget favoriteTeams={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "This week" }));
     expect(lastCall()).toBeNull();
     expect(screen.queryByRole("button", { name: "This week" })).not.toBeInTheDocument();
+  });
+
+  it("hides This week when navigating back to the current week", () => {
+    const { rerender } = render(<NflScoreboardWidget favoriteTeams={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    setHook({ data: makeBoard({ isCurrent: false }) });
+    rerender(<NflScoreboardWidget favoriteTeams={[]} />);
+    expect(screen.getByRole("button", { name: "This week" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+    setHook({ data: makeBoard({ isCurrent: true }) });
+    rerender(<NflScoreboardWidget favoriteTeams={[]} />);
+    expect(screen.queryByRole("button", { name: "This week" })).not.toBeInTheDocument();
+  });
+
+  it("applies container-query columns for auto and a fixed grid class otherwise", () => {
+    const { container, rerender } = render(<NflScoreboardWidget favoriteTeams={[]} />);
+    const grid = () => container.querySelector("div.overflow-y-auto") as HTMLElement;
+    expect(grid().className).toContain("@2xl:grid-cols-2");
+    expect(grid().className).toContain("@7xl:grid-cols-4");
+    rerender(<NflScoreboardWidget favoriteTeams={[]} columns="3" />);
+    expect(grid().className).toContain("@md:grid-cols-3");
+    expect(grid().className).not.toContain("@2xl:grid-cols-2");
   });
 
   it("disables navigation while showing placeholder data", () => {
