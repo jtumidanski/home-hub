@@ -74,4 +74,18 @@ most of the card empty.
 
 ## Outcome
 
-_(pending)_
+- **Fixed in:** `64e9ae8`, "fix(frontend): hide This week on current week; add NFL columns setting".
+- **Implementer (task-implementer, sonnet):** DONE.
+  - Thresholds kept as suggested: 2 columns at `@2xl`, 3 at `@5xl`, 4 at `@7xl`. Not yet
+    checked visually against how the game card renders.
+  - Fixed `columns` values `"2"`–`"4"` use `grid-cols-1` plus `@md:grid-cols-N`, so they drop
+    to one column below `@md`.
+  - `optionLabels` meta dropped: plain `z.enum` fields in `zod-form.tsx` render
+    `toTitleCase(opt)`, so the designer shows "Auto", "1"–"4".
+  - The new "This week" test was not run against the pre-fix code, so it hasn't been seen to fail there.
+- **Gates:**
+  - `tools/verify.sh --quick --base 8a289f3` passed, but the frontend legs were skipped.
+  - Flagless `tools/verify.sh` passed every leg: pins, build, vet, test, lint, frontend-build,
+    eslint, docker.
+- **Live re-test:** pending (operator).
+- **Sizing:** no change. The widget can already be resized to 12 columns.
