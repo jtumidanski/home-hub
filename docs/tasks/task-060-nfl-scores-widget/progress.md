@@ -106,3 +106,16 @@ Agent: Task 11 type=task-reviewer model=sonnet status=DONE commit=c4153d3 verdic
 Note: Task 11's reviewer marked the dashboard-service go test not_evaluable because it did not run it. The implementer's report records a PASS for it, and the gate's range covers shared/go/dashboard.
 Task 11: complete (commits eccda3a..c4153d3, review clean)
 Handoff after Task 11 (gate eccda3a..c4153d3 unreconciled; all plan tasks complete — next: re-run the gate, then Step 5 branch end starting at merge-main)
+Resumed (session 4) at branch end. Gate eccda3a..c4153d3: the /tmp/gate-task-060-11.log run shows EXIT=0 (--quick). Superseded by the branch-end flagless verify.
+Branch end: merge-main up-to-date
+Agent: Branch-end type=plan-adherence-reviewer(T1-6) model=sonnet status=DONE commit=33efc1c verdict=APPROVED caused-fix=no
+Agent: Branch-end type=plan-adherence-reviewer(T7-11) model=sonnet status=DONE commit=33efc1c verdict=APPROVED caused-fix=no
+Agent: Branch-end type=backend-guidelines-reviewer model=sonnet status=DONE commit=33efc1c verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Agent: Branch-end type=frontend-guidelines-reviewer model=sonnet status=DONE commit=33efc1c verdict=CHANGES_REQUIRED caused-fix=yes
+Branch end: review CHANGES_REQUIRED. The nfl-scores loading state has no CardTitle, which breaks the registry-wide widget-container test. Reviewers wrote to separate files to avoid concurrent-write clobber; the controller merged them into audit.md.
+Agent: Branch-end fix 1 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=e571e8a
+Ruling: nfl-scores stays out of the seed layouts (the PRD non-goal at prd.md:54). The parity test gets an explicit UNSEEDED_TYPES exemption plus a staleness assertion. Cost if wrong: a one-line revert plus a seed edit.
+Agent: Branch-end fix 2 type=task-implementer model=sonnet status=DONE commit=0124766
+Note: a flagless verify on 33efc1c was stopped once it was stale. It had already shown the fmt/lint legs failing for sports-service (goimports x3, errcheck client.go:98) and the eslint leg failing for no-irregular-whitespace in nfl-scoreboard.ts:57. Those legs are skipped under --quick, so the per-task gates missed them.
+Agent: Branch-end fix 3 type=task-implementer model=sonnet status=DONE commit=0da223e
+Branch end: fix rounds 3/3 used (commits 33efc1c..0da223e). Next: flagless verify plus a task-reviewer over the fix range.
