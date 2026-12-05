@@ -171,4 +171,10 @@ describe("NflScoreboardWidget", () => {
     expect(container.querySelector("[data-slot='skeleton']")).not.toBeNull();
     expect(screen.queryByText("LAR")).not.toBeInTheDocument();
   });
+
+  it("shows the title while loading", () => {
+    setHook({ isLoading: true, data: undefined });
+    render(<NflScoreboardWidget favoriteTeams={[]} title="My NFL" />);
+    expect(screen.getByText("My NFL")).toBeInTheDocument();
+  });
 });

@@ -41,7 +41,7 @@ export function NflScoreboardWidget({ favoriteTeams, title }: NflScoreboardWidge
       return (
         <Card className="@container h-full">
           <CardHeader className="pb-2">
-            <Skeleton data-slot="skeleton" className="h-4 w-24" />
+            <CardTitle className="font-heading text-lg @xl:text-2xl">{title ?? "NFL"}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <Skeleton data-slot="skeleton" className="h-12 w-full" />
