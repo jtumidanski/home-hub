@@ -7,6 +7,7 @@ export { authService } from "./auth";
 export { accountService } from "./account";
 export { productivityService } from "./productivity";
 export { weatherService } from "./weather";
+export { sportsService } from "./sports";
 export { recipeService } from "./recipe";
 export { ingredientService } from "./ingredient";
 export { mealsService } from "./meals";
