@@ -276,6 +276,66 @@ function renderField<T extends Record<string, unknown>>({
     );
   }
 
+  if (t === "array") {
+    const element = unwrap((inner as { _def?: { element?: unknown } })._def?.element).inner;
+    if (zodType(element) === "enum") {
+      const options: string[] =
+        ((element as { options?: string[] }).options) ??
+        Object.values(
+          ((element as { _def?: { entries?: Record<string, string> } })._def?.entries) ?? {},
+        );
+      const optionLabels =
+        (inner as { meta?: () => { optionLabels?: Record<string, string> } | undefined }).meta?.()
+          ?.optionLabels ?? {};
+      const max = getStringMaxLength(inner);
+      return (
+        <Controller
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          name={name as any}
+          control={form.control}
+          render={({ field }) => {
+            const selected = new Set<string>(Array.isArray(field.value) ? (field.value as string[]) : []);
+            const atMax = max !== undefined && selected.size >= max;
+            return (
+              <fieldset className="flex flex-col gap-1" data-testid={`zod-field-${name}`}>
+                <legend className="text-sm font-medium">{label}</legend>
+                <div className="grid grid-cols-2 gap-1">
+                  {options.map((opt) => {
+                    const optId = `${id}-${opt}`;
+                    const checked = selected.has(opt);
+                    return (
+                      <div key={opt} className="flex items-center gap-2">
+                        <Checkbox
+                          id={optId}
+                          checked={checked}
+                          disabled={!checked && atMax}
+                          onCheckedChange={(c) => {
+                            const next = new Set(selected);
+                            if (c) next.add(opt);
+                            else next.delete(opt);
+                            field.onChange(options.filter((o) => next.has(o)));
+                          }}
+                        />
+                        <Label htmlFor={optId} className="cursor-pointer text-sm font-normal">
+                          {optionLabels[opt] ?? toTitleCase(opt)}
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
+                {max !== undefined ? (
+                  <span className="text-xs text-muted-foreground">
+                    {selected.size} / {max} selected
+                  </span>
+                ) : null}
+              </fieldset>
+            );
+          }}
+        />
+      );
+    }
+  }
+
   // Fallback: raw JSON textarea.
   return (
     <Controller

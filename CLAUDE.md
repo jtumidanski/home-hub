@@ -1,6 +1,6 @@
 # Home Hub
 
-Go microservices project, 12 services plus a React/TypeScript frontend.
+Go microservices project, 13 services plus a React/TypeScript frontend.
 Go is the primary language; TypeScript is used only for the frontend UI.
 
 ## Never do this
@@ -66,7 +66,7 @@ Go is the primary language; TypeScript is used only for the frontend UI.
   "done" — not `--quick`, not `--no-docker`, not "the tests passed".
 - The old "verify Docker builds when shared libraries change" rule is now
   mechanical: the flagless run's docker leg fires on any `shared/` change
-  and fans out to all 12 service images. You cannot forget it by forgetting
+  and fans out to all 13 service images. You cannot forget it by forgetting
   it. Expect several fix-and-rebuild cycles for large refactors.
 - Always run the code-review step before opening a PR, even when the plan
   looks complete.

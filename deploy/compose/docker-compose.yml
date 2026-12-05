@@ -12,6 +12,7 @@ services:
       - account-service
       - productivity-service
       - weather-service
+      - sports-service
       - recipe-service
       - calendar-service
       - package-service
@@ -102,6 +103,17 @@ services:
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
       - REFRESH_INTERVAL_MINUTES=${REFRESH_INTERVAL_MINUTES:-30}
       - CACHE_TTL_MINUTES=${CACHE_TTL_MINUTES:-30}
+
+  sports-service:
+    container_name: hh-sports
+    build:
+      context: ../..
+      dockerfile: services/sports-service/Dockerfile
+    expose:
+      - "8080"
+    environment:
+      - PORT=8080
+      - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
 
   calendar-service:
     container_name: hh-calendar

@@ -10,6 +10,7 @@ use (
 	./services/productivity-service
 	./services/recipe-service
 	./services/shopping-service
+	./services/sports-service
 	./services/tracker-service
 	./services/weather-service
 	./services/workout-service

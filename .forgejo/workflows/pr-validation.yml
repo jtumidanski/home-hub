@@ -62,6 +62,9 @@ jobs:
             weather:
               - 'services/weather-service/**'
               - 'shared/go/**'
+            sports:
+              - 'services/sports-service/**'
+              - 'shared/go/**'
             recipe:
               - 'services/recipe-service/**'
               - 'shared/go/**'
@@ -100,6 +103,7 @@ jobs:
             {"service":"calendar-service","context":".","dockerfile":"services/calendar-service/Dockerfile","changed":"calendar"},
             {"service":"productivity-service","context":".","dockerfile":"services/productivity-service/Dockerfile","changed":"productivity"},
             {"service":"weather-service","context":".","dockerfile":"services/weather-service/Dockerfile","changed":"weather"},
+            {"service":"sports-service","context":".","dockerfile":"services/sports-service/Dockerfile","changed":"sports"},
             {"service":"recipe-service","context":".","dockerfile":"services/recipe-service/Dockerfile","changed":"recipe"},
             {"service":"category-service","context":".","dockerfile":"services/category-service/Dockerfile","changed":"category"},
             {"service":"shopping-service","context":".","dockerfile":"services/shopping-service/Dockerfile","changed":"shopping"},

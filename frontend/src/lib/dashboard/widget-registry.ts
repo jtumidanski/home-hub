@@ -13,6 +13,7 @@ import { workoutTodayWidget } from "@/lib/dashboard/widgets/workout-today";
 import { tasksTodayWidget } from "@/lib/dashboard/widgets/tasks-today";
 import { remindersTodayWidget } from "@/lib/dashboard/widgets/reminders-today";
 import { weatherTomorrowWidget } from "@/lib/dashboard/widgets/weather-tomorrow";
+import { nflScoresWidget } from "@/lib/dashboard/widgets/nfl-scores";
 import { calendarTomorrowWidget } from "@/lib/dashboard/widgets/calendar-tomorrow";
 import { tasksTomorrowWidget } from "@/lib/dashboard/widgets/tasks-tomorrow";
 
@@ -49,6 +50,7 @@ export const widgetRegistry: readonly AnyWidgetDefinition[] = [
   weatherTomorrowWidget,
   calendarTomorrowWidget,
   tasksTomorrowWidget,
+  nflScoresWidget,
 ] as unknown as readonly AnyWidgetDefinition[];
 
 export function findWidget(type: string): AnyWidgetDefinition | undefined {

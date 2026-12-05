@@ -1,0 +1,49 @@
+module github.com/jtumidanski/home-hub/services/sports-service
+
+go 1.27.4
+
+require (
+	github.com/gorilla/mux v1.8.1
+	github.com/jtumidanski/api2go v1.0.4
+	github.com/jtumidanski/home-hub/shared/go/auth v0.0.0
+	github.com/jtumidanski/home-hub/shared/go/logging v0.0.0
+	github.com/jtumidanski/home-hub/shared/go/server v0.0.0
+	github.com/sirupsen/logrus v1.10.2
+	golang.org/x/sync v0.24.0
+)
+
+require (
+	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
+	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/gedex/inflector v0.0.0-20170307190818-16278e9db813 // indirect
+	github.com/go-logr/logr v1.4.4 // indirect
+	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
+	github.com/google/uuid v1.6.0 // indirect
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
+	github.com/jtumidanski/home-hub/shared/go/tenant v0.0.0 // indirect
+	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
+	go.opentelemetry.io/otel v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0 // indirect
+	go.opentelemetry.io/otel/log v1.47.0 // indirect
+	go.opentelemetry.io/otel/metric v1.47.0 // indirect
+	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
+	go.opentelemetry.io/otel/trace v1.47.0 // indirect
+	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
+	google.golang.org/grpc v1.83.2 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
+)
+
+replace (
+	github.com/jtumidanski/home-hub/shared/go/auth => ../../shared/go/auth
+	github.com/jtumidanski/home-hub/shared/go/logging => ../../shared/go/logging
+	github.com/jtumidanski/home-hub/shared/go/model => ../../shared/go/model
+	github.com/jtumidanski/home-hub/shared/go/server => ../../shared/go/server
+	github.com/jtumidanski/home-hub/shared/go/tenant => ../../shared/go/tenant
+)

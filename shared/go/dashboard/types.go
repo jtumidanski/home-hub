@@ -29,6 +29,7 @@ var WidgetTypes = map[string]struct{}{
 	"weather-tomorrow":  {},
 	"calendar-tomorrow": {},
 	"tasks-tomorrow":    {},
+	"nfl-scores":        {},
 }
 
 func IsKnownWidgetType(t string) bool { _, ok := WidgetTypes[t]; return ok }
