@@ -13,6 +13,7 @@ export const WIDGET_TYPES = [
   "weather-tomorrow",
   "calendar-tomorrow",
   "tasks-tomorrow",
+  "nfl-scores",
 ] as const;
 
 export type WidgetType = (typeof WIDGET_TYPES)[number];

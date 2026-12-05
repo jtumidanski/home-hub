@@ -14,6 +14,7 @@ func TestIsKnownWidgetType(t *testing.T) {
 		"habits-today", "workout-today",
 		"tasks-today", "reminders-today",
 		"weather-tomorrow", "calendar-tomorrow", "tasks-tomorrow",
+		"nfl-scores",
 	} {
 		if !IsKnownWidgetType(typ) {
 			t.Fatalf("expected %q to be known", typ)
