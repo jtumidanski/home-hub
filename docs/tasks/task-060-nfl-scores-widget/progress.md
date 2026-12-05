@@ -61,3 +61,28 @@ Gate: 1d1673b..e2d4b05 PASS (--quick + go test -race -count=3). Last gated: e2d4
 Task 4: complete (commits 1d1673b..e2d4b05, review clean)
 Carry-forward for later tasks: Task 6 controller resolution: the Processor now returns unknown provider errors unchanged, so the handler's default branch maps them to 500. The race check stays in the controller gate (pre-flight ruling) for T5/T6.
 Handoff after Task 4 (4 plan tasks completed this controller session)
+Resumed (session 2) at Task 5. BASE b1538d2.
+Agent: Task 5 type=task-implementer model=sonnet status=DONE commit=47edbf1
+Note: Task 5 implementer and reviewer both returned inline and did not write report/review files, citing a "no report files" rule (same as Task 1). The controller transcribed both into the workspace.
+Gate: e2d4b05..47edbf1 PASS (--quick + go test -race -count=3). Last gated: 47edbf1.
+Agent: Task 5 type=task-reviewer model=sonnet status=DONE commit=47edbf1 verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (non-blocking, Task 5): the off-season test asserts only that Label is non-empty and is not table-driven. Client.Current has no off-season test. Skipping an event with no status is stricter than the design. Week(type 4) gives 404 by design. Details in task-5-review.md.
+Task 5: complete (commits b1538d2..47edbf1, review clean)
+Agent: Task 6 type=task-implementer model=sonnet status=DONE commit=9345dd5
+Gate: 47edbf1..9345dd5 PASS (--quick + go test -race -count=3). Last gated: 9345dd5.
+Agent: Task 6 type=task-reviewer model=sonnet status=DONE commit=9345dd5 verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (non-blocking, Task 6): six minor notes in task-6-review.md. The LoadLocation failure falls back to UTC (unreachable because tzdata is embedded). The rest_test subtests are not strictly table-driven. TransformSlice is only tested for length. The processor's error text goes into the 400 detail.
+Task 6: complete (commits 47edbf1..9345dd5, review clean)
+Agent: Task 7 type=task-implementer model=sonnet status=DONE commit=f283b30
+Controller check (Task 7 pre-flight ruling): `docker compose -f deploy/compose/docker-compose.yml config -q` exited 0. Docker build/run was skipped; the flagless verify at branch end builds the image.
+Gate: 9345dd5..f283b30 PASS (--quick). Last gated: f283b30.
+Agent: Task 7 type=task-reviewer model=sonnet status=DONE commit=f283b30 verdict=APPROVED caused-fix=no
+Parked (non-blocking, Task 7): build-all.sh and test-all.sh follow weather's already incomplete coverage. docs/verification.md still cites .github/workflows/pr.yml, which doesn't exist (pre-existing). The k8s image uses weather's registry prefix `registry.tumidanski/jtumidanski/` (matches the template).
+Task 7: complete (commits 9345dd5..f283b30, review clean)
+Agent: Task 8 type=task-implementer model=sonnet status=DONE commit=f68266e
+Note: Task 8's formatKickoff normalizes U+202F/U+00A0 to a space and strips en-US's post-weekday comma to produce "Thu 8:15 PM". `frontend/node_modules` is now installed in this worktree (npm ci; lockfile unchanged).
+Gate: f283b30..f68266e PASS (--quick). Last gated: f68266e.
+Agent: Task 8 type=task-reviewer model=sonnet status=DONE commit=f68266e verdict=APPROVED caused-fix=no
+Task 8: complete (commits f283b30..f68266e, review clean)
+Carry-forward: dispatch prompts must explicitly require writing the report/review file. The Task 1 and Task 5 agents skipped it, citing a "no report files" default.
+Handoff after Task 8 (4 plan tasks completed this controller session; last gated f68266e)
