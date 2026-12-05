@@ -3,7 +3,6 @@ package scoreboard
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -89,7 +88,7 @@ func (p *Processor) Get(req Request) (Result, error) {
 	}
 
 	l.WithField("status", "error").WithError(err).Info("Scoreboard fetch failed.")
-	if hadPrior {
+	if hadPrior && errors.Is(err, ErrUpstream) {
 		if prior.notFound {
 			return Result{}, ErrWeekNotFound
 		}
@@ -106,6 +105,15 @@ func (p *Processor) fetch(k cacheKey) (entry, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), fetchTimeout)
 	defer cancel()
 
+	// Re-check under singleflight: another fetch may have populated the cache
+	// between the caller's miss and entering the group.
+	if e, fresh, ok := p.svc.cache.get(k, p.svc.now()); ok && fresh {
+		if e.notFound {
+			return entry{}, ErrWeekNotFound
+		}
+		return e, nil
+	}
+
 	var (
 		sb  Scoreboard
 		err error
@@ -120,9 +128,6 @@ func (p *Processor) fetch(k cacheKey) (entry, error) {
 		if errors.Is(err, ErrWeekNotFound) {
 			p.svc.cache.put(k, entry{notFound: true, fetchedAt: now, expiresAt: now.Add(NotFoundTTL)})
 			return entry{}, err
-		}
-		if !errors.Is(err, ErrUpstream) {
-			err = fmt.Errorf("%w: %v", ErrUpstream, err)
 		}
 		return entry{}, err
 	}

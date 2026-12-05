@@ -250,6 +250,15 @@ func TestProcessorGet(t *testing.T) {
 		}
 	})
 
+	t.Run("unknown provider error is not rewrapped", func(t *testing.T) {
+		fp, _, svc := setup(t)
+		fp.set("current", Scoreboard{}, errors.New("boom"))
+		_, err := proc(svc).Get(Request{})
+		if err == nil || errors.Is(err, ErrUpstream) || errors.Is(err, ErrWeekNotFound) {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
 	t.Run("negative caching", func(t *testing.T) {
 		fp, _, svc := setup(t)
 		p := proc(svc)
