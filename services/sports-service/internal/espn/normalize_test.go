@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 	"github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
+
+	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 )
 
 func loadFixture(t *testing.T, name string) scoreboardResponse {

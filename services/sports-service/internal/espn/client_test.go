@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 	logtest "github.com/sirupsen/logrus/hooks/test"
+
+	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 )
 
 func serveFile(t *testing.T, name string, check func(*http.Request)) *httptest.Server {

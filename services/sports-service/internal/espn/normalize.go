@@ -8,9 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sirupsen/logrus"
+
 	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 	"github.com/jtumidanski/home-hub/services/sports-service/internal/sleeper"
-	"github.com/sirupsen/logrus"
 )
 
 // parseESPNTime parses ESPN's minute-precision UTC timestamps

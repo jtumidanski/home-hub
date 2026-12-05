@@ -54,7 +54,7 @@ export function formatKickoff(iso: string, tz?: string): string {
     fmt = new Intl.DateTimeFormat("en-US", opts);
   }
   // Newer ICU emits U+202F before AM/PM; normalize to a regular space.
-  return fmt.format(new Date(iso)).replace(/[  ]/g, " ").replace(",", "");
+  return fmt.format(new Date(iso)).replace(/[\u202f\u00a0]/g, " ").replace(",", "");
 }
 
 export function weekHeading(

@@ -9,8 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 	"github.com/sirupsen/logrus"
+
+	"github.com/jtumidanski/home-hub/services/sports-service/internal/scoreboard"
 )
 
 const userAgent = "home-hub/1.0"
@@ -95,7 +96,7 @@ func (c *Client) fetch(ctx context.Context, q url.Values) (scoreboardResponse, e
 	if err != nil {
 		return r, fmt.Errorf("%w: request: %v", scoreboard.ErrUpstream, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return r, fmt.Errorf("%w: status %d", scoreboard.ErrUpstream, resp.StatusCode)
 	}
