@@ -119,3 +119,8 @@ Agent: Branch-end fix 2 type=task-implementer model=sonnet status=DONE commit=01
 Note: a flagless verify on 33efc1c was stopped once it was stale. It had already shown the fmt/lint legs failing for sports-service (goimports x3, errcheck client.go:98) and the eslint leg failing for no-irregular-whitespace in nfl-scoreboard.ts:57. Those legs are skipped under --quick, so the per-task gates missed them.
 Agent: Branch-end fix 3 type=task-implementer model=sonnet status=DONE commit=0da223e
 Branch end: fix rounds 3/3 used (commits 33efc1c..0da223e). Next: flagless verify plus a task-reviewer over the fix range.
+Agent: Branch-end fixes type=task-reviewer model=sonnet status=DONE commit=0da223e verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Parked (non-blocking, branch-end fixes): the UNSEEDED_TYPES staleness check uses the registry, not WIDGET_TYPES. The whitespace normalization is pinned only through ICU output. Details in reviews/branch-end-fixes.md.
+Branch end: review APPROVED_WITH_FINDINGS (the four branch-end reviewers plus the task-reviewer over fixes 33efc1c..0da223e; no blocking findings remain)
+Flagless verify launched on 0eece72 → /tmp/verify-task-060-nfl-scores-widget-0eece72.log (not finished when this context ended)
+Handoff after branch end (verify unreconciled)
