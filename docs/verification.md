@@ -67,7 +67,7 @@ reflects them. Never reverse-engineer the selection by reading or diffing
 The default change base is the merge base with `origin/main` — the **whole
 branch**. That is right for the pre-PR gate and wrong for a per-task gate run
 repeatedly on the same branch, because a single `shared/` commit fans every
-later docker-leg run out to all 12 service images. For a gate you run per
+later docker-leg run out to all 13 service images. For a gate you run per
 task, scope it to the increment:
 
 ```sh
@@ -107,14 +107,14 @@ below), so the two are redundant by design rather than a gap.
 
 The `docker` leg builds `docker build -f <dockerfile> -t home-hub-<name>:verify
 <context>` for the images the diff selects, mirroring
-`.github/workflows/pr.yml`'s docker matrix: 12 service images plus the
+`.github/workflows/pr.yml`'s docker matrix: 13 service images plus the
 frontend image, driven by the `DOCKER_IMAGES` table in `tools/verify.sh`. A
 service added to that CI workflow must also be added to `DOCKER_IMAGES` in
 `tools/verify.sh`, or the gate silently stops covering it.
 
 Selection logic (`docker_targets` in `tools/verify.sh`):
 
-- A change under `shared/` fans out to all 12 service images (plus the
+- A change under `shared/` fans out to all 13 service images (plus the
   frontend image too, if `frontend/` also changed).
 - Otherwise, each service image builds only when its own `services/<name>/`
   changed, and the frontend image builds only when `frontend/` changed.

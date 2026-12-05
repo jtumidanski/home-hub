@@ -27,6 +27,7 @@ Core services:
 - productivity-service
 - recipe-service
 - weather-service
+- sports-service
 - calendar-service
 - package-service
 - category-service
@@ -62,6 +63,7 @@ Routing:
 /api/v1/ingredients -> recipe-service
 /api/v1/meals -> recipe-service
 /api/v1/weather -> weather-service
+/api/v1/sports -> sports-service
 /api/v1/calendar -> calendar-service
 /api/v1/packages -> package-service
 /api/v1/categories -> category-service
@@ -284,6 +286,23 @@ Rules:
 - background ticker refreshes cache at configurable interval
 - cache self-heals on coordinate/unit mismatch
 - tenant scoped, household scoped
+
+### 3.10a sports-service
+
+Responsibilities:
+
+- NFL scoreboard by week (current week by default)
+- normalization of ESPN schedule, scores and season calendar
+- Sleeper box-score link construction
+- in-memory caching with state-aware TTLs and stale-on-error
+
+Schema: none. sports-service owns no schema and has no database; its cache is an in-memory LRU.
+
+Rules:
+
+- fetches from the ESPN public scoreboard API (no API key)
+- data is global, not tenant or household scoped; the JWT is still required
+- serves stale data (up to 24 hours) when the upstream fails
 
 ### 3.11 tracker-service
 
