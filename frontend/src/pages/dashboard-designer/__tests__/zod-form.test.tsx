@@ -76,7 +76,7 @@ describe("ZodFormFields", () => {
       render(<ArrayHarness />);
       fireEvent.click(screen.getByRole("checkbox", { name: "Kansas City Chiefs" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "SF" }));
-      expect(screen.getByRole("checkbox", { name: "LAR" })).toBeDisabled();
+      expect(screen.getByRole("checkbox", { name: "LAR" })).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByText("2 / 2 selected")).toBeInTheDocument();
     });
 
