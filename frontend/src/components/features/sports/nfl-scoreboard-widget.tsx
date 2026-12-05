@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useTenant } from "@/context/tenant-context";
 import { useNflScoreboard } from "@/lib/hooks/api/use-nfl-scoreboard";
 import { isFavoriteGame, sortGames, weekHeading } from "@/lib/sports/nfl-scoreboard";
@@ -10,30 +11,44 @@ import { Button } from "@/components/ui/button";
 import { WidgetError } from "@/components/features/dashboard-widgets/widget-error";
 import { NflGameCard } from "./nfl-game-card";
 
+export type NflColumns = "auto" | "1" | "2" | "3" | "4";
+
 export interface NflScoreboardWidgetProps {
   favoriteTeams: readonly string[];
   title?: string;
+  columns?: NflColumns;
 }
 
-export function NflScoreboardWidget({ favoriteTeams, title }: NflScoreboardWidgetProps) {
+// Static class names so Tailwind can see them. Fixed counts still collapse to
+// one column below @md.
+const COLUMN_CLASSES: Record<NflColumns, string> = {
+  auto: "grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4",
+  "1": "grid-cols-1",
+  "2": "grid-cols-1 @md:grid-cols-2",
+  "3": "grid-cols-1 @md:grid-cols-3",
+  "4": "grid-cols-1 @md:grid-cols-4",
+};
+
+export function NflScoreboardWidget({ favoriteTeams, title, columns = "auto" }: NflScoreboardWidgetProps) {
   const [ref, setRef] = useState<NflWeekRef | null>(null);
   const { household } = useTenant();
   const timeZone = household?.attributes.timezone;
   const { data, isLoading, isError, isPlaceholderData } = useNflScoreboard(ref);
   const attrs = data?.attributes;
 
-  const thisWeek = ref !== null && (
+  const thisWeekButton = (
     <Button variant="outline" size="sm" onClick={() => setRef(null)}>
       This week
     </Button>
   );
+  const thisWeek = ref !== null && !(attrs?.isCurrent ?? false) && thisWeekButton;
 
   if (!attrs) {
     if (isError) {
       return (
         <div className="flex h-full flex-col gap-2">
           <WidgetError message="NFL scores unavailable" />
-          {thisWeek}
+          {ref !== null && thisWeekButton}
         </div>
       );
     }
@@ -86,9 +101,9 @@ export function NflScoreboardWidget({ favoriteTeams, title }: NflScoreboardWidge
         </div>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-2">
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+        <div className={cn("min-h-0 flex-1 gap-2 overflow-y-auto grid", COLUMN_CLASSES[columns] ?? COLUMN_CLASSES.auto)}>
           {games.length === 0 ? (
-            <p className="text-sm text-muted-foreground @xl:text-lg">No games this week</p>
+            <p className="col-span-full text-sm text-muted-foreground @xl:text-lg">No games this week</p>
           ) : (
             games.map((g) => (
               <NflGameCard

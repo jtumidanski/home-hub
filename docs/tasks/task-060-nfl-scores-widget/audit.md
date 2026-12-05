@@ -172,3 +172,42 @@ Non-blocking:
 - FE-16 NflScoresConfig hand-written rather than z.infer (nfl-scores.ts:18).
 - FE-09/10 tenant omission is deliberate and documented; confirm acceptable.
 Not run: full `npm test` (targeted subsets only, per instructions); other repo test failures unverified.
+
+## Follow-up review: 8a289f3..c5eec24
+
+- **Scope:** `git diff 8a289f3..c5eec24 -- frontend` (5 files): nfl-scoreboard-widget.tsx, nfl-scores-adapter.tsx, lib/dashboard/widgets/nfl-scores.ts, and the widget and schema tests.
+- **Build:** PASS (`npm run build`).
+- **Tests:** 1194 passed, 0 failed (`npm test -- --run`, 185 files). `--watchAll=false` is rejected by vitest, so `--run` was used.
+- **Overall:** NEEDS-WORK (1 FAIL).
+
+| ID | Status | Evidence |
+|----|--------|----------|
+| FE-01 | PASS | No `any` in the 3 source files. |
+| FE-02 | FAIL | nfl-scoreboard-widget.tsx:103 builds className with a template string: `` `min-h-0 flex-1 gap-2 overflow-y-auto grid ${COLUMN_CLASSES[columns] ?? ...}` ``. It should use `cn()`, which is already imported in the same directory (nfl-game-card.tsx:41, :90). The file does not import `cn`. |
+| FE-03 | PASS | No api/client import in the diff. |
+| FE-04 | PASS | The Zod schema is in lib/dashboard/widgets/nfl-scores.ts:15, not in a component. |
+| FE-05 | PASS | No `animate-spin`. |
+| FE-06 | PASS | No hardcoded colors. |
+| FE-07 | PASS | No state mutation. |
+| FE-08 | PASS | Named exports only. |
+| FE-09/10 | N/A | No hooks changed. |
+| FE-11 | N/A | No `.catch` in the diff. |
+| FE-12/13/14 | N/A | No types, services or query keys changed. |
+| FE-15 | N/A | No form changed. |
+| FE-16 | PASS (non-blocking) | `NflScoresConfig.columns` (nfl-scores.ts:21) is hand-written and duplicates the enum literals at :15. This can drift from the schema. Same convention as before. |
+| FE-19 | PASS | The only interactive element added or changed is `<Button>` (widget:41). |
+| FE-17 | PASS | Widget tests (:112-143) and schema tests (:34-42) cover the changes. |
+| FE-18 | N/A | No service changes. |
+
+### Requirement check (bug-this-week-button-and-columns.md)
+- Item 1: the success-path condition is `ref !== null && !(attrs?.isCurrent ?? false)` (widget:48). The error branch still shows the button when `ref !== null` (widget:55). PASS.
+- Item 2: the adapter defaults a missing `columns` to "auto" (adapter:9). The schema default is "auto" (nfl-scores.ts:15). The class map is static (widget:23-29). The empty-state message uses `col-span-full` (widget:106). Fixed counts collapse to one column below `@md`. PASS.
+
+### Non-blocking
+- The new "hides This week" test (test:126) was not run against the pre-fix code, as the implementer noted, so it has not been seen to fail. The `rerender` with a `makeBoard({isCurrent})` fixture does exercise the condition.
+- `useNflScoreboard` uses `keepPreviousData` (use-nfl-scoreboard.ts:21). Clicking "Next week" from the current week therefore keeps `isCurrent: true` as placeholder data, so "This week" stays hidden until the new week loads. This is harmless, since navigation is disabled during placeholder data.
+- A fixed `"4"` gives 4 columns from `@md` (448px), about 110px per card. That is probably cramped for `NflGameCard`. The thresholds were not checked visually. Consider `@xl` or higher for 3 and 4.
+- The `?? COLUMN_CLASSES.auto` fallback (widget:103) is unreachable for the typed enum. It is acceptable as a guard for stored bad values.
+
+### Blocking
+- FE-02: nfl-scoreboard-widget.tsx:103, template-string className instead of `cn()`.

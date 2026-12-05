@@ -14,7 +14,7 @@ describe("nfl-scores widget definition", () => {
     expect(nflScoresWidget.defaultSize).toEqual({ w: 6, h: 4 });
     expect(nflScoresWidget.minSize).toEqual({ w: 3, h: 3 });
     expect(nflScoresWidget.maxSize).toEqual({ w: 12, h: 8 });
-    expect(nflScoresWidget.defaultConfig).toEqual({ favoriteTeams: [] });
+    expect(nflScoresWidget.defaultConfig).toEqual({ favoriteTeams: [], columns: "auto" });
   });
 
   it("defaults favoriteTeams to []", () => {
@@ -29,6 +29,16 @@ describe("nfl-scores widget definition", () => {
     expect(schema.safeParse({ favoriteTeams: ["KC", "KC"] }).success).toBe(false);
     expect(schema.safeParse({ favoriteTeams: ["XYZ"] }).success).toBe(false);
     expect(schema.safeParse({ favoriteTeams: ["kc"] }).success).toBe(false);
+  });
+
+  it("defaults columns to auto and accepts 1-4 only", () => {
+    const r = schema.safeParse({});
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.columns).toBe("auto");
+    for (const c of ["auto", "1", "2", "3", "4"]) {
+      expect(schema.safeParse({ columns: c }).success).toBe(true);
+    }
+    expect(schema.safeParse({ columns: "5" }).success).toBe(false);
   });
 
   it("rejects an 81-character title", () => {

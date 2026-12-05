@@ -6,6 +6,7 @@ export function NflScoresWidgetAdapter({ config }: { config: NflScoresConfig }) 
     <div className="@container h-full">
       <NflScoreboardWidget
         favoriteTeams={config.favoriteTeams}
+        columns={config.columns ?? "auto"}
         {...(config.title !== undefined ? { title: config.title } : {})}
       />
     </div>
