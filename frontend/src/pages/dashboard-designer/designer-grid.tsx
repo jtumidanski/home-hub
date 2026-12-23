@@ -1,21 +1,10 @@
 import { useMemo, useRef, type Dispatch } from "react";
-import RGL, { WidthProvider } from "react-grid-layout/legacy";
-
-// react-grid-layout v2's ESM `/legacy` entrypoint preserves the classic
-// HOC API used here; the `./dist/legacy.d.mts` file types it as a
-// namespace, so `RGL.Layout` is the single-cell shape RGL calls back
-// with in `onLayoutChange`.
-type RglLayout = {
-  i: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  minW?: number;
-  minH?: number;
-  maxW?: number;
-  maxH?: number;
-};
+import GridLayout, {
+  useContainerWidth,
+  verticalCompactor,
+  type Layout,
+  type LayoutItem,
+} from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import { findWidget } from "@/lib/dashboard/widget-registry";
@@ -26,8 +15,10 @@ import type { WidgetInstance } from "@/lib/dashboard/schema";
 import type { DraftAction } from "@/pages/dashboard-designer/state";
 import { WidgetChrome } from "@/pages/dashboard-designer/widget-chrome";
 
-// WidthProvider measures the container width so <GridLayout> can auto-size.
-const ResponsiveGrid = WidthProvider(RGL);
+// Module-level so the config identities stay stable across renders.
+const GRID_CONFIG = { cols: GRID_COLUMNS, rowHeight: 60, margin: [8, 8] } as const;
+// threshold 0 starts a drag on the first pointer move; RGL's default is 3px.
+const DRAG_CONFIG = { bounded: true, handle: ".widget-drag-handle", threshold: 0 };
 
 interface DesignerGridProps {
   widgets: WidgetInstance[];
@@ -38,7 +29,7 @@ interface DesignerGridProps {
  * Merges an RGL Layout[] feedback array onto the current WidgetInstance[]
  * preserving type/config/etc. that RGL doesn't track.
  */
-function mergeLayout(widgets: WidgetInstance[], next: ReadonlyArray<RglLayout>): WidgetInstance[] {
+function mergeLayout(widgets: WidgetInstance[], next: Layout): WidgetInstance[] {
   const byId = new Map(next.map((l) => [l.i, l] as const));
   return widgets.map((w) => {
     const l = byId.get(w.id);
@@ -52,7 +43,7 @@ function mergeLayout(widgets: WidgetInstance[], next: ReadonlyArray<RglLayout>):
  * avoid dispatching `move-or-resize` for RGL's initial synthetic callback
  * (which would mark the draft dirty on mount).
  */
-function layoutsEqual(widgets: WidgetInstance[], next: ReadonlyArray<RglLayout>): boolean {
+function layoutsEqual(widgets: WidgetInstance[], next: Layout): boolean {
   if (widgets.length !== next.length) return false;
   const byId = new Map(next.map((l) => [l.i, l] as const));
   for (const w of widgets) {
@@ -64,12 +55,13 @@ function layoutsEqual(widgets: WidgetInstance[], next: ReadonlyArray<RglLayout>)
 }
 
 export function DesignerGrid({ widgets, dispatch }: DesignerGridProps) {
+  const { width, containerRef } = useContainerWidth();
   const sawFirstCallback = useRef(false);
   // Build data-grid per item from the registry (min/max sizing) + current position.
   const items = useMemo(() => {
     return widgets.map((w) => {
       const def = findWidget(w.type);
-      const dataGrid: RglLayout = {
+      const dataGrid: LayoutItem = {
         i: w.id,
         x: w.x,
         y: w.y,
@@ -85,15 +77,14 @@ export function DesignerGrid({ widgets, dispatch }: DesignerGridProps) {
   }, [widgets]);
 
   return (
-    <ResponsiveGrid
+    <GridLayout
+      innerRef={containerRef}
+      width={width}
       className="designer-grid"
-      cols={GRID_COLUMNS}
-      rowHeight={60}
-      margin={[8, 8]}
-      compactType="vertical"
-      isBounded
-      draggableHandle=".widget-drag-handle"
-      onLayoutChange={(next: ReadonlyArray<RglLayout>) => {
+      gridConfig={GRID_CONFIG}
+      dragConfig={DRAG_CONFIG}
+      compactor={verticalCompactor}
+      onLayoutChange={(next: Layout) => {
         // RGL fires onLayoutChange synchronously on mount; ignore the first
         // callback if the layout hasn't actually changed, otherwise every
         // mount would flip the designer into a "dirty" state.
@@ -122,6 +113,6 @@ export function DesignerGrid({ widgets, dispatch }: DesignerGridProps) {
           </div>
         );
       })}
-    </ResponsiveGrid>
+    </GridLayout>
   );
 }
