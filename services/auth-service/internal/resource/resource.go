@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -151,6 +152,11 @@ func handleLogout(db *gorm.DB, issuer *authjwt.Issuer) server.GetHandler {
 		return func(w http.ResponseWriter, r *http.Request) {
 			// Extract user from access token to revoke their refresh tokens
 			claims, err := authjwt.ExtractClaimsFromCookie(r, issuer.PublicKey())
+			// An agent must not end the user's browser session.
+			if errors.Is(err, authjwt.ErrAgentToken) {
+				server.WriteError(w, http.StatusUnauthorized, "Unauthorized", "Invalid or missing token")
+				return
+			}
 			if err == nil {
 				proc := authflow.NewProcessor(d.Logger(), r.Context(), db, issuer)
 				if revokeErr := proc.HandleLogout(claims.UserID); revokeErr != nil {

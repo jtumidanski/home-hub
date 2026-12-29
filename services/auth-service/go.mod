@@ -7,6 +7,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/mux v1.8.1
 	github.com/jtumidanski/api2go v1.0.4
+	github.com/jtumidanski/home-hub/shared/go/auth v0.0.0
 	github.com/jtumidanski/home-hub/shared/go/database v0.0.0
 	github.com/jtumidanski/home-hub/shared/go/logging v0.0.0
 	github.com/jtumidanski/home-hub/shared/go/model v0.0.0
@@ -52,6 +53,7 @@ require (
 )
 
 replace (
+	github.com/jtumidanski/home-hub/shared/go/auth => ../../shared/go/auth
 	github.com/jtumidanski/home-hub/shared/go/database => ../../shared/go/database
 	github.com/jtumidanski/home-hub/shared/go/logging => ../../shared/go/logging
 	github.com/jtumidanski/home-hub/shared/go/model => ../../shared/go/model

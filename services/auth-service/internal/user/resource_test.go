@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	jwtgo "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus/hooks/test"
@@ -18,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	authjwt "github.com/jtumidanski/home-hub/services/auth-service/internal/jwt"
+	"github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 )
 
@@ -271,4 +273,49 @@ func TestListUsersHandler(t *testing.T) {
 			t.Errorf("expected 401, got %d", w.Code)
 		}
 	})
+}
+
+// agentRouter returns a router together with a signed agent token for u.
+func agentRouter(t *testing.T) (*mux.Router, Model, string) {
+	t.Helper()
+	db := setupResourceTestDB(t)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("failed to generate key: %v", err)
+	}
+	issuer, err := authjwt.NewIssuer(string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})), "test-kid")
+	if err != nil {
+		t.Fatalf("failed to create issuer: %v", err)
+	}
+	u := createUser(t, db, "agent@example.com", "Agent User")
+	token, err := jwtgo.NewWithClaims(jwtgo.SigningMethodRS256, authjwt.Claims{
+		UserID:      u.Id(),
+		TokenUse:    auth.TokenUseAgent,
+		APIKeyID:    uuid.New(),
+		AccessLevel: auth.AccessReadWrite,
+	}).SignedString(key)
+	if err != nil {
+		t.Fatalf("failed to sign: %v", err)
+	}
+	return setupRouter(t, db, issuer), u, token
+}
+
+func TestAgentTokenRejected(t *testing.T) {
+	router, u, token := agentRouter(t)
+
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodGet, "/users/me", ""},
+		{http.MethodPatch, "/users/me", `{"data":{"type":"users","attributes":{"avatarUrl":""}}}`},
+		{http.MethodGet, "/users?filter[ids]=" + u.Id().String(), ""},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req.AddCookie(&http.Cookie{Name: "access_token", Value: token})
+		w := httptest.NewRecorder()
+
+		router.ServeHTTP(w, req)
+
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s: status %d, want 401", tc.method, tc.path, w.Code)
+		}
+	}
 }

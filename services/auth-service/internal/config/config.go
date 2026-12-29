@@ -14,6 +14,9 @@ type Config struct {
 	JWTPrivateKey string
 	JWTKeyID      string
 	OIDC          OIDCConfig
+
+	AccountServiceURL string
+	InternalToken     string
 }
 
 // OIDCConfig holds OIDC provider configuration.
@@ -45,6 +48,8 @@ func Load() Config {
 			ClientID:     os.Getenv("OIDC_CLIENT_ID"),
 			ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 		},
+		AccountServiceURL: envOrDefault("ACCOUNT_SERVICE_URL", "http://account-service:8080"),
+		InternalToken:     os.Getenv("INTERNAL_SERVICE_TOKEN"),
 	}
 }
 

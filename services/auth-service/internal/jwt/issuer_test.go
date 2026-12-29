@@ -5,10 +5,16 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	jwtgo "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+
+	"github.com/jtumidanski/home-hub/shared/go/auth"
 )
 
 func generateTestKey(t *testing.T) string {
@@ -133,5 +139,74 @@ func TestBuildJWKS(t *testing.T) {
 	}
 	if key.E == "" {
 		t.Error("expected non-empty E")
+	}
+}
+
+func cookieRequest(t *testing.T, i *Issuer, c Claims) *http.Request {
+	t.Helper()
+	token, err := jwtgo.NewWithClaims(jwtgo.SigningMethodRS256, c).SignedString(i.privateKey)
+	if err != nil {
+		t.Fatalf("failed to sign: %v", err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.AddCookie(&http.Cookie{Name: "access_token", Value: token})
+	return r
+}
+
+func TestExtractClaimsFromCookie_AgentToken(t *testing.T) {
+	issuer, err := NewIssuer(generateTestKey(t), "test-kid")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	agent := Claims{
+		UserID:      uuid.New(),
+		TokenUse:    auth.TokenUseAgent,
+		APIKeyID:    uuid.New(),
+		AccessLevel: auth.AccessRead,
+	}
+
+	claims, err := ExtractClaimsFromCookie(cookieRequest(t, issuer, agent), issuer.PublicKey())
+	if !errors.Is(err, ErrAgentToken) || claims != nil {
+		t.Errorf("got claims %v, err %v; want nil, ErrAgentToken", claims, err)
+	}
+
+	// An expired agent token is just an invalid token.
+	agent.ExpiresAt = jwtgo.NewNumericDate(time.Now().Add(-time.Minute))
+	_, err = ExtractClaimsFromCookie(cookieRequest(t, issuer, agent), issuer.PublicKey())
+	if err == nil || errors.Is(err, ErrAgentToken) {
+		t.Errorf("expired agent token: err %v, want an error other than ErrAgentToken", err)
+	}
+
+	// So is one signed by another key.
+	other, err := NewIssuer(generateTestKey(t), "test-kid")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	agent.ExpiresAt = nil
+	_, err = ExtractClaimsFromCookie(cookieRequest(t, other, agent), issuer.PublicKey())
+	if err == nil || errors.Is(err, ErrAgentToken) {
+		t.Errorf("foreign agent token: err %v, want an error other than ErrAgentToken", err)
+	}
+}
+
+func TestExtractClaimsFromCookie_BrowserToken(t *testing.T) {
+	issuer, err := NewIssuer(generateTestKey(t), "test-kid")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	userID := uuid.New()
+	token, err := issuer.Issue(userID, "test@example.com", uuid.Nil, uuid.Nil)
+	if err != nil {
+		t.Fatalf("unexpected error issuing: %v", err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.AddCookie(&http.Cookie{Name: "access_token", Value: token})
+
+	claims, err := ExtractClaimsFromCookie(r, issuer.PublicKey())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if claims.UserID != userID || claims.TokenUse != "" {
+		t.Errorf("unexpected claims: %+v", claims)
 	}
 }

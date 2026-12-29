@@ -10,9 +10,15 @@ import (
 
 	jwtgo "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+
+	"github.com/jtumidanski/home-hub/shared/go/auth"
 )
 
 const accessTokenTTL = 15 * time.Minute
+
+// ErrAgentToken is returned for a valid token that was issued to an agent.
+// auth-service's cookie-authenticated routes are for browser sessions only.
+var ErrAgentToken = errors.New("agent token not accepted")
 
 // Claims represents the JWT claims issued by the auth service.
 type Claims struct {
@@ -21,6 +27,9 @@ type Claims struct {
 	Email       string    `json:"email"`
 	TenantID    uuid.UUID `json:"tenant_id"`
 	HouseholdID uuid.UUID `json:"household_id"`
+	TokenUse    string    `json:"token_use,omitempty"` // "agent" or absent
+	APIKeyID    uuid.UUID `json:"api_key_id"`          // uuid.Nil on browser tokens
+	AccessLevel string    `json:"access_level,omitempty"`
 }
 
 // Issuer creates signed JWTs using an RSA private key.
@@ -85,7 +94,8 @@ func (i *Issuer) Kid() string {
 }
 
 // ExtractClaimsFromCookie validates the JWT from the access_token cookie
-// using the given public key and returns the claims.
+// using the given public key and returns the claims. A valid agent token yields
+// ErrAgentToken and no claims.
 func ExtractClaimsFromCookie(r *http.Request, publicKey *rsa.PublicKey) (*Claims, error) {
 	cookie, err := r.Cookie("access_token")
 	if err != nil {
@@ -104,6 +114,9 @@ func ExtractClaimsFromCookie(r *http.Request, publicKey *rsa.PublicKey) (*Claims
 	}
 	if !token.Valid {
 		return nil, errors.New("invalid token")
+	}
+	if claims.TokenUse == auth.TokenUseAgent {
+		return nil, ErrAgentToken
 	}
 	return claims, nil
 }

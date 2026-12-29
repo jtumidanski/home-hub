@@ -39,6 +39,16 @@ func (p *Processor) ByIDsProvider(ids []uuid.UUID) model.Provider[[]Model] {
 	return model.SliceMap(modelFromEntity)(getByIDs(ids)(p.db.WithContext(p.ctx)))
 }
 
+// LockByID reads the user and holds its row lock until the surrounding
+// transaction ends.
+func (p *Processor) LockByID(id uuid.UUID) (Model, error) {
+	var e Entity
+	if err := lockByID(p.db.WithContext(p.ctx), id).First(&e).Error; err != nil {
+		return Model{}, err
+	}
+	return Make(e)
+}
+
 func (p *Processor) FindOrCreate(email, displayName, givenName, familyName, avatarURL string) (Model, error) {
 	m, err := p.ByEmailProvider(email)()
 	if err == nil {
