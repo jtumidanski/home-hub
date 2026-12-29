@@ -132,15 +132,7 @@ func readPrincipal(r io.Reader) (Principal, error) {
 		(res.AccessLevel != accessRead && res.AccessLevel != accessReadWrite) {
 		return Principal{}, unavailable(errors.New("incomplete response"))
 	}
-	return Principal{
-		Token:        res.Token,
-		KeyID:        res.KeyID,
-		UserID:       res.UserID,
-		TenantID:     res.TenantID,
-		HouseholdID:  res.HouseholdID,
-		AccessLevel:  res.AccessLevel,
-		KeyExpiresAt: res.KeyExpiresAt,
-	}, nil
+	return Principal(res), nil
 }
 
 func unavailable(cause error) error {
