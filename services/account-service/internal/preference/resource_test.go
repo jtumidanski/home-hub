@@ -136,6 +136,15 @@ func TestUpdatePreference(t *testing.T) {
 		}, wantStatus: http.StatusForbidden},
 		{name: "theme with forbidden household by relationship", members: func(h ids) string { return theme + "," + relationshipForm(h.other.String()) },
 			wantStatus: http.StatusForbidden},
+		{name: "empty theme", members: func(ids) string { return `"attributes":{"theme":""}` }, wantStatus: http.StatusBadRequest},
+		{name: "empty theme with own household by attribute", members: func(h ids) string {
+			return `"attributes":{"theme":"","active_household_id":"` + h.mine.String() + `"}`
+		}, wantStatus: http.StatusBadRequest},
+		{name: "empty theme with own household by relationship", members: func(h ids) string {
+			return `"attributes":{"theme":""},` + relationshipForm(h.mine.String())
+		}, wantStatus: http.StatusBadRequest},
+		{name: "empty theme on another user's row", members: func(ids) string { return `"attributes":{"theme":""}` },
+			othersRow: true, wantStatus: http.StatusNotFound},
 		{name: "malformed relationship id", members: func(ids) string { return relationshipForm("nope") }, wantStatus: http.StatusBadRequest},
 		{name: "null relationship only", members: func(ids) string { return `"relationships":{"activeHousehold":{"data":null}}` },
 			wantStatus: http.StatusBadRequest},

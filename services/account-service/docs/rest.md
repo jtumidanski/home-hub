@@ -391,7 +391,7 @@ Returns the current user's preference for the current tenant. Auto-creates a pre
 
 ### PATCH /api/v1/preferences/{id}
 
-Updates the user's own preference. Supports updating theme via attributes and the active household via the `active_household_id` attribute or the `activeHousehold` relationship. Nothing is written when the household is refused.
+Updates the user's own preference. Supports updating theme via attributes and the active household via the `active_household_id` attribute or the `activeHousehold` relationship. Nothing is written when the theme or the household is refused.
 
 **Parameters:**
 
@@ -420,6 +420,7 @@ Updates the user's own preference. Supports updating theme via attributes and th
 |--------|----------------|
 | 400    | Invalid ID     |
 | 400    | Invalid body   |
+| 400    | Empty theme    |
 | 403    | The user is not a member of the household in the active tenant |
 | 404    | Not found, or another user's preference |
 | 500    | Update failed  |

@@ -62,6 +62,8 @@ func updateHandler(db *gorm.DB) server.InputHandler[UpdateRequest] {
 					switch {
 					case errors.Is(err, gorm.ErrRecordNotFound):
 						server.WriteError(w, http.StatusNotFound, "Not Found", "")
+					case errors.Is(err, ErrThemeRequired):
+						server.WriteError(w, http.StatusBadRequest, "Bad Request", "theme must not be empty")
 					case errors.Is(err, ErrHouseholdForbidden):
 						server.WriteError(w, http.StatusForbidden, "Forbidden", "")
 					default:

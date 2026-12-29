@@ -51,12 +51,19 @@ func (p *Processor) FindOrCreate(tenantID, userID uuid.UUID) (Model, error) {
 }
 
 // Update applies a user's change to their own preference; nil fields are left
-// alone. It returns gorm.ErrRecordNotFound when the row is not the user's, and
-// ErrHouseholdForbidden without writing anything when the household is not.
+// alone. It returns gorm.ErrRecordNotFound when the row is not the user's,
+// ErrThemeRequired when the theme is empty, and ErrHouseholdForbidden when the
+// household is not the user's. A refused update writes nothing.
 func (p *Processor) Update(tenantID, userID, id uuid.UUID, theme *string, householdID *uuid.UUID) (Model, error) {
 	db := p.db.WithContext(p.ctx)
 	if _, err := getOwn(id, tenantID, userID)(db)(); err != nil {
 		return Model{}, err
+	}
+
+	// An empty theme cannot be made into a Model, so a stored one breaks every
+	// later read.
+	if theme != nil && *theme == "" {
+		return Model{}, ErrThemeRequired
 	}
 
 	if householdID != nil {
