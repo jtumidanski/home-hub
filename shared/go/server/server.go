@@ -23,21 +23,30 @@ type Server struct {
 	router       *mux.Router
 	initializers []RouteInitializer
 	addr         string
+	writeTimeout time.Duration
 }
 
 // New creates a new Server with default configuration.
 func New(logger *logrus.Logger) *Server {
 	r := mux.NewRouter()
 	return &Server{
-		logger: logger,
-		router: r,
-		addr:   ":8080",
+		logger:       logger,
+		router:       r,
+		addr:         ":8080",
+		writeTimeout: 15 * time.Second,
 	}
 }
 
 // WithAddr sets the listen address.
 func (s *Server) WithAddr(addr string) *Server {
 	s.addr = addr
+	return s
+}
+
+// WithWriteTimeout sets how long the server may take to write a response. The
+// default is 15 seconds.
+func (s *Server) WithWriteTimeout(d time.Duration) *Server {
+	s.writeTimeout = d
 	return s
 }
 
@@ -60,13 +69,7 @@ func (s *Server) Run() {
 		init(s.router)
 	}
 
-	srv := &http.Server{
-		Addr:         s.addr,
-		Handler:      s.router,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
-	}
+	srv := s.httpServer()
 
 	go func() {
 		s.logger.WithField("addr", s.addr).Info("server starting")
@@ -86,4 +89,14 @@ func (s *Server) Run() {
 		s.logger.WithError(err).Fatal("server forced shutdown")
 	}
 	s.logger.Info("server stopped")
+}
+
+func (s *Server) httpServer() *http.Server {
+	return &http.Server{
+		Addr:         s.addr,
+		Handler:      s.router,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: s.writeTimeout,
+		IdleTimeout:  60 * time.Second,
+	}
 }
