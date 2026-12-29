@@ -246,3 +246,14 @@ Agent: branch end type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS
 Branch end: fix round 1/3 (7433c6f..e8ffe11)
 Branch end minor (deferred): the unused `UpdateTheme` can still write an empty theme; a row already stored with one stays unreadable until patched
 Branch end minor (deferred): if kubectl fails in the rollout image-recording step, an empty file remains and must be deleted before a rerun
+Branch end: review APPROVED
+Branch end: verify FAIL
+Note: that run (992ae39) failed two staticcheck findings in mcp-service and one frontend timeout (RecipeFormPage "create + upload, then navigates", 5 s limit, machine load 55 to 95). No failure in pins, build, vet, Go tests, frontend build or eslint; seven service images were built before the run was stopped as stale.
+Ruling: the RecipeFormPage timeout is treated as load, not a defect — the branch does not touch that page or its test, and it passed 3 of 3 alone; no timeout is raised and the gate must still pass in full — if it fails again, investigate it.
+Agent: branch end type=task-implementer model=sonnet status=DONE commit=81545c4
+Agent: branch end type=task-reviewer model=sonnet verdict=APPROVED caused-fix=no
+Branch end: fix round 2/3 (992ae39..81545c4)
+Branch end: review APPROVED
+Note: no flagless verify has passed yet. The next run judges 81545c4 (later commits are ledger-only). It takes more than 10 minutes, so a foreground call with a 600 s limit is not enough; the docker leg builds 14 images one after another.
+Note: the PR body is drafted in `.superpowers/sdd/plan/pr-body.md` (git-ignored). Check it against the verify result, copy it to a `mktemp -d` directory, then push and open the PR. No PR exists for this branch yet, and nothing has been pushed in this session.
+Handoff after branch end (verify unreconciled)
