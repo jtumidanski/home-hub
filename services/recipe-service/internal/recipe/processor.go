@@ -251,10 +251,14 @@ func (p *Processor) Update(id uuid.UUID, attrs UpdateAttrs) (Model, cooklang.Par
 }
 
 func (p *Processor) Delete(id uuid.UUID) error {
-	if err := softDelete(p.db.WithContext(p.ctx), id); err != nil {
+	changed, err := softDelete(p.db.WithContext(p.ctx), id)
+	if err != nil {
 		return err
 	}
-	p.emitAudit(id, "recipe.deleted")
+	// Deleting an absent recipe still succeeds; only a real change is audited.
+	if changed > 0 {
+		p.emitAudit(id, "recipe.deleted")
+	}
 	return nil
 }
 
@@ -287,7 +291,11 @@ func (p *Processor) Restore(id uuid.UUID) (Model, cooklang.ParseResult, error) {
 }
 
 func (p *Processor) ListTags() ([]TagCount, error) {
-	return getAllTags(p.db.WithContext(p.ctx))
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return []TagCount{}, nil
+	}
+	return getAllTags(p.db.WithContext(p.ctx), t.Id(), t.HouseholdId())
 }
 
 func (p *Processor) ParseSource(source string) cooklang.ParseResult {

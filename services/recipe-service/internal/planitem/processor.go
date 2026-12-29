@@ -92,10 +92,10 @@ type UpdateAttrs struct {
 	Position          *int
 }
 
-func (p *Processor) UpdateItem(itemID uuid.UUID, planStartsOn time.Time, attrs UpdateAttrs) (Model, error) {
-	e, err := getByID(itemID)(p.db.WithContext(p.ctx))()
+func (p *Processor) UpdateItem(planWeekID, itemID uuid.UUID, planStartsOn time.Time, attrs UpdateAttrs) (Model, error) {
+	e, err := p.findItem(planWeekID, itemID)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 
 	if attrs.Day != nil {
@@ -137,13 +137,13 @@ func (p *Processor) UpdateItem(itemID uuid.UUID, planStartsOn time.Time, attrs U
 	return m, nil
 }
 
-func (p *Processor) RemoveItem(itemID, planWeekID uuid.UUID) error {
-	e, err := getByID(itemID)(p.db.WithContext(p.ctx))()
+func (p *Processor) RemoveItem(planWeekID, itemID uuid.UUID) error {
+	e, err := p.findItem(planWeekID, itemID)
 	if err != nil {
-		return ErrNotFound
+		return err
 	}
 
-	if err := deleteItem(p.db.WithContext(p.ctx), itemID); err != nil {
+	if err := deleteItem(p.db.WithContext(p.ctx), planWeekID, itemID); err != nil {
 		return err
 	}
 
@@ -152,6 +152,17 @@ func (p *Processor) RemoveItem(itemID, planWeekID uuid.UUID) error {
 		"recipe_id":    e.RecipeId.String(),
 	})
 	return nil
+}
+
+// findItem loads an item of the given plan. Items carry no tenant or household,
+// so the caller's check on the plan is the only boundary and the item must be
+// looked up through it.
+func (p *Processor) findItem(planWeekID, itemID uuid.UUID) (Entity, error) {
+	e, err := getByPlanWeekIDAndID(planWeekID, itemID)(p.db.WithContext(p.ctx))()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Entity{}, ErrNotFound
+	}
+	return e, err
 }
 
 func (p *Processor) GetByPlanWeekID(planWeekID uuid.UUID) ([]Model, error) {

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/jtumidanski/home-hub/services/recipe-service/internal/categoryclient"
 	"github.com/jtumidanski/home-hub/services/recipe-service/internal/export"
 	"github.com/jtumidanski/home-hub/services/recipe-service/internal/planitem"
+	"github.com/jtumidanski/home-hub/services/recipe-service/internal/recipe"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
@@ -25,8 +27,8 @@ type planProviderImpl struct {
 	db *gorm.DB
 }
 
-func (pp *planProviderImpl) GetPlan(id uuid.UUID) (planitem.PlanInfo, error) {
-	e, err := getByID(id)(pp.db)()
+func (pp *planProviderImpl) GetPlan(ctx context.Context, id uuid.UUID) (planitem.PlanInfo, error) {
+	e, err := getByID(id)(pp.db.WithContext(ctx))()
 	if err != nil {
 		return planitem.PlanInfo{}, err
 	}
@@ -47,9 +49,10 @@ type recipeValidatorImpl struct {
 	db *gorm.DB
 }
 
-func (rv *recipeValidatorImpl) RecipeExists(id uuid.UUID) error {
+func (rv *recipeValidatorImpl) RecipeExists(ctx context.Context, id uuid.UUID) error {
 	var count int64
-	if err := rv.db.Table("recipes").Where("id = ? AND deleted_at IS NULL", id).Count(&count).Error; err != nil {
+	// Model, not Table: the tenant and household callbacks only see an entity.
+	if err := rv.db.WithContext(ctx).Model(&recipe.Entity{}).Where("id = ? AND deleted_at IS NULL", id).Count(&count).Error; err != nil {
 		return err
 	}
 	if count == 0 {

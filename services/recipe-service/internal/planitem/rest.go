@@ -1,6 +1,7 @@
 package planitem
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -16,7 +17,7 @@ import (
 
 // PlanProvider allows the plan item handlers to look up a plan without importing the plan package.
 type PlanProvider interface {
-	GetPlan(id uuid.UUID) (PlanInfo, error)
+	GetPlan(ctx context.Context, id uuid.UUID) (PlanInfo, error)
 }
 
 // PlanInfo is the minimal plan data needed by item handlers.
@@ -28,14 +29,14 @@ type PlanInfo struct {
 
 // RecipeValidator checks whether a recipe exists without importing the recipe package.
 type RecipeValidator interface {
-	RecipeExists(id uuid.UUID) error
+	RecipeExists(ctx context.Context, id uuid.UUID) error
 }
 
 func AddItemHandler(db *gorm.DB, pp PlanProvider, rv RecipeValidator) server.InputHandler[CreateItemRequest] {
 	return func(d *server.HandlerDependency, c *server.HandlerContext, input CreateItemRequest) http.HandlerFunc {
 		return server.ParseID("planId", func(planID uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
-				p, err := pp.GetPlan(planID)
+				p, err := pp.GetPlan(r.Context(), planID)
 				if err != nil {
 					server.WriteError(w, http.StatusNotFound, "Not Found", "Plan not found")
 					return
@@ -58,7 +59,7 @@ func AddItemHandler(db *gorm.DB, pp PlanProvider, rv RecipeValidator) server.Inp
 				}
 
 				// Validate recipe exists and is active
-				if err := rv.RecipeExists(recipeID); err != nil {
+				if err := rv.RecipeExists(r.Context(), recipeID); err != nil {
 					server.WriteError(w, http.StatusNotFound, "Not Found", "Recipe not found or deleted")
 					return
 				}
@@ -99,7 +100,7 @@ func UpdateItemHandler(db *gorm.DB, pp PlanProvider) server.InputHandler[UpdateI
 		return server.ParseID("planId", func(planID uuid.UUID) http.HandlerFunc {
 			return server.ParseID("itemId", func(itemID uuid.UUID) http.HandlerFunc {
 				return func(w http.ResponseWriter, r *http.Request) {
-					p, err := pp.GetPlan(planID)
+					p, err := pp.GetPlan(r.Context(), planID)
 					if err != nil {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "Plan not found")
 						return
@@ -135,7 +136,7 @@ func UpdateItemHandler(db *gorm.DB, pp PlanProvider) server.InputHandler[UpdateI
 					}
 
 					proc := NewProcessor(d.Logger(), r.Context(), db)
-					m, err := proc.UpdateItem(itemID, p.StartsOn, attrs)
+					m, err := proc.UpdateItem(planID, itemID, p.StartsOn, attrs)
 					if err != nil {
 						if errors.Is(err, ErrNotFound) {
 							server.WriteError(w, http.StatusNotFound, "Not Found", "Plan item not found")
@@ -179,7 +180,7 @@ func RemoveItemHandler(db *gorm.DB, pp PlanProvider) server.GetHandler {
 		return server.ParseID("planId", func(planID uuid.UUID) http.HandlerFunc {
 			return server.ParseID("itemId", func(itemID uuid.UUID) http.HandlerFunc {
 				return func(w http.ResponseWriter, r *http.Request) {
-					p, err := pp.GetPlan(planID)
+					p, err := pp.GetPlan(r.Context(), planID)
 					if err != nil {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "Plan not found")
 						return
@@ -190,7 +191,7 @@ func RemoveItemHandler(db *gorm.DB, pp PlanProvider) server.GetHandler {
 					}
 
 					proc := NewProcessor(d.Logger(), r.Context(), db)
-					if err := proc.RemoveItem(itemID, planID); err != nil {
+					if err := proc.RemoveItem(planID, itemID); err != nil {
 						if errors.Is(err, ErrNotFound) {
 							server.WriteError(w, http.StatusNotFound, "Not Found", "Plan item not found")
 							return

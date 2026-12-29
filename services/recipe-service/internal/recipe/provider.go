@@ -223,11 +223,14 @@ func getRecipeUsageFromPlanItems(db *gorm.DB, recipeIDs []uuid.UUID, tenantID, h
 	return result
 }
 
-func getAllTags(db *gorm.DB) ([]TagCount, error) {
+// getAllTags counts tags over the household's recipes. Tag rows carry no tenant
+// or household, so no callback applies and the join must constrain both.
+func getAllTags(db *gorm.DB, tenantID, householdID uuid.UUID) ([]TagCount, error) {
 	var results []TagCount
 	err := db.Model(&TagEntity{}).
 		Select("tag, COUNT(*) as count").
 		Joins("JOIN recipes ON recipes.id = recipe_tags.recipe_id AND recipes.deleted_at IS NULL").
+		Where("recipes.tenant_id = ? AND recipes.household_id = ?", tenantID, householdID).
 		Group("tag").
 		Order("count DESC").
 		Find(&results).Error

@@ -32,7 +32,10 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "recipe-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
+		database.WithHouseholdFilter(),
 		database.SetMigrations(
 			recipe.Migration,
 			ingredient.Migration,
@@ -46,11 +49,15 @@ func main() {
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 	catClient := categoryclient.New(cfg.CategoryServiceURL)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	store := objectstore.New(l, cfg.ObjectStore)
 	go func() {
@@ -71,15 +78,7 @@ func main() {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			recipe.InitializeRoutes(db)(l, si, api)
-			ingredient.InitializeRoutes(db, catClient)(l, si, api)
-			normalization.InitializeRoutes(db)(l, si, api)
-			plan.InitializeRoutes(db, catClient)(l, si, api)
-			planitem.InitializeRoutes(db, plan.NewPlanProvider(db), plan.NewRecipeValidator(db))(l, si, api)
-			recipeimage.InitializeRoutes(db, store, recipe.ImageVisibility(db), imageReaper)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db, Categories: catClient, Store: store, Reaper: imageReaper})
 		}).
 		Run()
 }

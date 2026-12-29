@@ -20,6 +20,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	}
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	if err := db.AutoMigrate(&Entity{}); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}

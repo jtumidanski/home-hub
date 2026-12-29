@@ -7,9 +7,9 @@ import (
 	"github.com/jtumidanski/home-hub/shared/go/database"
 )
 
-func getByID(id uuid.UUID) database.EntityProvider[Entity] {
+func getByPlanWeekIDAndID(planWeekID, id uuid.UUID) database.EntityProvider[Entity] {
 	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
-		return db.Where("id = ?", id)
+		return db.Where("id = ? AND plan_week_id = ?", id, planWeekID)
 	})
 }
 

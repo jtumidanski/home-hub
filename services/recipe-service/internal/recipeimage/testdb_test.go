@@ -29,6 +29,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	if err := Migration(db); err != nil {
 		t.Fatal(err)
 	}

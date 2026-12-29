@@ -20,6 +20,6 @@ func updateItem(db *gorm.DB, e *Entity) error {
 	return db.Save(e).Error
 }
 
-func deleteItem(db *gorm.DB, id uuid.UUID) error {
-	return db.Where("id = ?", id).Delete(&Entity{}).Error
+func deleteItem(db *gorm.DB, planWeekID, id uuid.UUID) error {
+	return db.Where("id = ? AND plan_week_id = ?", id, planWeekID).Delete(&Entity{}).Error
 }

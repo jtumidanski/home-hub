@@ -38,12 +38,15 @@ func update(db *gorm.DB, e *Entity) (Entity, error) {
 	return *e, nil
 }
 
-func softDelete(db *gorm.DB, id uuid.UUID) error {
+// softDelete reports how many rows changed: 0 for a recipe that does not exist
+// or that the tenant and household filters exclude.
+func softDelete(db *gorm.DB, id uuid.UUID) (int64, error) {
 	now := time.Now().UTC()
-	return db.Model(&Entity{}).Where("id = ?", id).Updates(map[string]interface{}{
+	result := db.Model(&Entity{}).Where("id = ?", id).Updates(map[string]interface{}{
 		"deleted_at": now,
 		"updated_at": now,
-	}).Error
+	})
+	return result.RowsAffected, result.Error
 }
 
 func restore(db *gorm.DB, id uuid.UUID) error {
