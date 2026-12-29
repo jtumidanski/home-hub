@@ -10,12 +10,13 @@ import (
 var (
 	ErrEmailRequired       = errors.New("invitation email is required")
 	ErrRoleRequired        = errors.New("invitation role is required")
-	ErrInvalidRole         = errors.New("invitation role must be admin, editor, or viewer")
+	ErrInvalidRole         = errors.New("invitation role must be owner, admin, editor, or viewer")
 	ErrHouseholdIDRequired = errors.New("invitation household ID is required")
 	ErrInvitedByRequired   = errors.New("invitation invitedBy is required")
 )
 
 var validRoles = map[string]bool{
+	"owner":  true,
 	"admin":  true,
 	"editor": true,
 	"viewer": true,

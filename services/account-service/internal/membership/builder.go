@@ -13,6 +13,14 @@ var (
 	ErrRoleRequired        = errors.New("membership role is required")
 )
 
+// validRoles are the roles CreateAuthorized accepts.
+var validRoles = map[string]bool{
+	"owner":  true,
+	"admin":  true,
+	"editor": true,
+	"viewer": true,
+}
+
 type Builder struct {
 	id          uuid.UUID
 	tenantID    uuid.UUID

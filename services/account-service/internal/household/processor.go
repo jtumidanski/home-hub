@@ -11,6 +11,7 @@ import (
 	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/tenant"
+	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/model"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
@@ -35,6 +36,57 @@ func (p *Processor) ByIDProvider(id uuid.UUID) model.Provider[Model] {
 
 func (p *Processor) AllProvider() model.Provider[[]Model] {
 	return model.SliceMap(Make)(getAll()(p.db.WithContext(p.ctx)))
+}
+
+// ByUserProvider lists the households userID is a member of, within the active
+// tenant.
+func (p *Processor) ByUserProvider(userID uuid.UUID) model.Provider[[]Model] {
+	return model.SliceMap(Make)(getByUser(userID)(p.db.WithContext(p.ctx)))
+}
+
+// AuthorizeMember returns userID's membership of the household in the active
+// tenant. Anyone else gets gorm.ErrRecordNotFound, as for an unknown household.
+func (p *Processor) AuthorizeMember(userID, householdID uuid.UUID) (sharedauth.Access, error) {
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return sharedauth.Access{}, gorm.ErrRecordNotFound
+	}
+	a, err := membership.NewProcessor(p.l, p.ctx, p.db).AccessTo(userID, t.Id(), householdID)
+	if err != nil {
+		return sharedauth.Access{}, err
+	}
+	if !a.Allowed {
+		return sharedauth.Access{}, gorm.ErrRecordNotFound
+	}
+	return a, nil
+}
+
+// ByIDAuthorized returns a household to one of its members.
+func (p *Processor) ByIDAuthorized(userID, id uuid.UUID) (Model, error) {
+	if _, err := p.AuthorizeMember(userID, id); err != nil {
+		return Model{}, err
+	}
+	return p.ByIDProvider(id)()
+}
+
+// MembersByHouseholdAuthorized lists a household's members to one of them.
+func (p *Processor) MembersByHouseholdAuthorized(userID, householdID uuid.UUID) ([]MemberView, error) {
+	if _, err := p.AuthorizeMember(userID, householdID); err != nil {
+		return nil, err
+	}
+	return p.MembersByHousehold(householdID)
+}
+
+// UpdateAuthorized updates a household for one of its owners or admins.
+func (p *Processor) UpdateAuthorized(userID, id uuid.UUID, name, timezone, units string, latitude, longitude *float64, locationName *string) (Model, error) {
+	a, err := p.AuthorizeMember(userID, id)
+	if err != nil {
+		return Model{}, err
+	}
+	if !access.IsPrivileged(a.Role) {
+		return Model{}, membership.ErrNotAuthorized
+	}
+	return p.Update(id, name, timezone, units, latitude, longitude, locationName)
 }
 
 func (p *Processor) Create(tenantID uuid.UUID, name, timezone, units string) (Model, error) {
@@ -105,7 +157,11 @@ func (p *Processor) authorizeCreate(ten tenant.Model, userID uuid.UUID) error {
 }
 
 func (p *Processor) MembersByHousehold(householdID uuid.UUID) ([]MemberView, error) {
-	return getMembersByHousehold(p.db.WithContext(p.ctx), householdID)
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return getMembersByHousehold(p.db.WithContext(p.ctx), t.Id(), householdID)
 }
 
 func (p *Processor) Update(id uuid.UUID, name, timezone, units string, latitude, longitude *float64, locationName *string) (Model, error) {

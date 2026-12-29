@@ -117,6 +117,7 @@ func TestHandlers(t *testing.T) {
 					)
 					p := NewProcessor(l, ctx, db)
 					m, _ := p.Create(tenantID, "Test", "UTC", "metric")
+					seedMembership(t, db, tenantID, m.Id(), userID, "owner")
 					return m.Id().String()
 				},
 				wantStatus: http.StatusOK,
@@ -156,6 +157,7 @@ func TestHandlers(t *testing.T) {
 		)
 		p := NewProcessor(l, ctx, db)
 		m, _ := p.Create(tenantID, "Old Name", "UTC", "metric")
+		seedMembership(t, db, tenantID, m.Id(), userID, "owner")
 
 		body := `{"data":{"type":"households","id":"` + m.Id().String() + `","attributes":{"name":"New Name","timezone":"America/Chicago","units":"imperial"}}}`
 		req := httptest.NewRequest(http.MethodPatch, "/households/"+m.Id().String(), bytes.NewBufferString(body))
@@ -180,6 +182,7 @@ func TestHandlers(t *testing.T) {
 		)
 		p := NewProcessor(l, ctx, db)
 		m, _ := p.Create(tenantID, "My Home", "UTC", "metric")
+		seedMembership(t, db, tenantID, m.Id(), userID, "owner")
 
 		body := `{"data":{"type":"households","id":"` + m.Id().String() + `","attributes":{"name":"My Home","timezone":"UTC","units":"metric","latitude":40.7128,"longitude":-74.006,"locationName":"New York, NY"}}}`
 		req := httptest.NewRequest(http.MethodPatch, "/households/"+m.Id().String(), bytes.NewBufferString(body))

@@ -14,14 +14,15 @@ type MemberView struct {
 	DisplayName  string
 }
 
-func getMembersByHousehold(db *gorm.DB, householdID uuid.UUID) ([]MemberView, error) {
+// getMembersByHousehold is raw SQL, which the tenant callbacks do not filter.
+func getMembersByHousehold(db *gorm.DB, tenantID, householdID uuid.UUID) ([]MemberView, error) {
 	var members []MemberView
 	err := db.Raw(`
 		SELECT m.id AS membership_id, m.user_id, m.household_id, m.role, COALESCE(u.display_name, u.email) AS display_name
 		FROM account.memberships m
 		JOIN auth.users u ON u.id = m.user_id
-		WHERE m.household_id = ?
-	`, householdID).Scan(&members).Error
+		WHERE m.household_id = ? AND m.tenant_id = ?
+	`, householdID, tenantID).Scan(&members).Error
 	return members, err
 }
 

@@ -15,12 +15,15 @@ import (
 	"github.com/jtumidanski/home-hub/services/account-service/internal/household"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/preference"
+	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/database"
 	"github.com/jtumidanski/home-hub/shared/go/model"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 var (
 	ErrNotAuthorized        = errors.New("user does not have owner or admin role")
+	ErrOnlyOwnerGrantsOwner = errors.New("only an owner may grant the owner role")
 	ErrAlreadyInvited       = errors.New("a pending invitation already exists for this email and household")
 	ErrAlreadyMember        = errors.New("email already has a membership in this household")
 	ErrNotPending           = errors.New("invitation is not in pending status")
@@ -58,19 +61,47 @@ func (p *Processor) CountByEmailPending(email string) (int64, error) {
 	return countByEmailPending(p.db.WithContext(ctx), email)
 }
 
+// ByHouseholdPendingAuthorized lists a household's pending invitations for one
+// of its members, within the active tenant.
+func (p *Processor) ByHouseholdPendingAuthorized(requesterID, householdID uuid.UUID) ([]Model, error) {
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return nil, membership.ErrNotMember
+	}
+	requester, err := p.requesterAccess(requesterID, t.Id(), householdID)
+	if err != nil {
+		return nil, err
+	}
+	if !requester.Allowed {
+		return nil, membership.ErrNotMember
+	}
+	return p.ByHouseholdPendingProvider(householdID)()
+}
+
 // Create creates a new invitation after validating authorization and uniqueness.
 func (p *Processor) Create(tenantID, householdID uuid.UUID, email, role string, inviterID uuid.UUID) (Model, error) {
-	if err := p.requirePrivilegedRole(householdID, inviterID); err != nil {
+	inviter, err := p.requesterAccess(inviterID, tenantID, householdID)
+	if err != nil {
 		return Model{}, err
+	}
+	if !inviter.Allowed || !access.IsPrivileged(inviter.Role) {
+		return Model{}, ErrNotAuthorized
 	}
 
 	// Default role to viewer
 	if role == "" {
 		role = "viewer"
 	}
+	if role == access.RoleOwner && inviter.Role != access.RoleOwner {
+		return Model{}, ErrOnlyOwnerGrantsOwner
+	}
+	// The row is written before the model validates it.
+	if !validRoles[role] {
+		return Model{}, ErrInvalidRole
+	}
 
 	// Check no existing pending invitation for this email+household
-	_, err := getByHouseholdAndEmailPending(householdID, email)(p.db.WithContext(p.ctx))()
+	_, err = getByHouseholdAndEmailPending(householdID, email)(p.db.WithContext(p.ctx))()
 	if err == nil {
 		return Model{}, ErrAlreadyInvited
 	}
@@ -96,11 +127,19 @@ func (p *Processor) Revoke(id uuid.UUID, revokerID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	revoker, err := p.requesterAccess(revokerID, inv.TenantID(), inv.HouseholdID())
+	if err != nil {
+		return err
+	}
+	// Outside the household, the invitation is indistinguishable from none.
+	if !revoker.Allowed {
+		return gorm.ErrRecordNotFound
+	}
+	if !access.IsPrivileged(revoker.Role) {
+		return ErrNotAuthorized
+	}
 	if inv.Status() != "pending" {
 		return ErrNotPending
-	}
-	if err := p.requirePrivilegedRole(inv.HouseholdID(), revokerID); err != nil {
-		return err
 	}
 	return updateStatus(p.db.WithContext(p.ctx), id, "revoked")
 }
@@ -211,17 +250,9 @@ func (p *Processor) ByEmailPendingWithHouseholds(email string) ([]Model, []house
 	return invitations, households, nil
 }
 
-// requirePrivilegedRole checks that the given user has owner or admin role in the household.
-func (p *Processor) requirePrivilegedRole(householdID, userID uuid.UUID) error {
-	memProc := membership.NewProcessor(p.l, p.ctx, p.db)
-	mem, err := memProc.ByHouseholdAndUserProvider(householdID, userID)()
-	if err != nil {
-		return ErrNotAuthorized
-	}
-	if mem.Role() != "owner" && mem.Role() != "admin" {
-		return ErrNotAuthorized
-	}
-	return nil
+// requesterAccess reports the user's membership of the household in the tenant.
+func (p *Processor) requesterAccess(userID, tenantID, householdID uuid.UUID) (sharedauth.Access, error) {
+	return membership.NewProcessor(p.l, p.ctx, p.db).AccessTo(userID, tenantID, householdID)
 }
 
 // timeNow is a variable for testing.

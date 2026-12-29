@@ -27,6 +27,7 @@ func setupHandlerTest(t *testing.T) (*mux.Router, *gorm.DB, uuid.UUID, uuid.UUID
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
 	_ = db.AutoMigrate(&Entity{})
+	_ = db.AutoMigrate(&householdRow{})
 
 	router := mux.NewRouter()
 	si := server.GetServerInformation()
@@ -44,11 +45,12 @@ func withTenant(r *http.Request, tenantID, userID uuid.UUID) *http.Request {
 
 func TestHandlers(t *testing.T) {
 	t.Run("POST /memberships", func(t *testing.T) {
-		router, _, tenantID, userID := setupHandlerTest(t)
+		router, db, tenantID, userID := setupHandlerTest(t)
 
 		id := uuid.New()
-		householdID := uuid.New()
-		body := `{"data":{"type":"memberships","id":"` + id.String() + `","attributes":{"household_id":"` + householdID.String() + `","user_id":"` + userID.String() + `","role":"owner"}}}`
+		householdID := seedHousehold(t, db, tenantID)
+		seedMembership(t, db, tenantID, householdID, userID, "owner")
+		body := `{"data":{"type":"memberships","id":"` + id.String() + `","attributes":{"household_id":"` + householdID.String() + `","user_id":"` + uuid.NewString() + `","role":"owner"}}}`
 		req := httptest.NewRequest(http.MethodPost, "/memberships", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/vnd.api+json")
 		req = withTenant(req, tenantID, userID)
@@ -104,7 +106,7 @@ func TestHandlers(t *testing.T) {
 			tenantctx.New(tenantID, uuid.Nil, ownerID),
 		)
 		p := NewProcessor(l, ctx, db)
-		householdID := uuid.New()
+		householdID := seedHousehold(t, db, tenantID)
 		// Create owner membership for the requester
 		_, _ = p.Create(tenantID, householdID, ownerID, "owner")
 		// Create target membership for another user
@@ -133,7 +135,7 @@ func TestHandlers(t *testing.T) {
 			tenantctx.New(tenantID, uuid.Nil, userID),
 		)
 		p := NewProcessor(l, ctx, db)
-		m, _ := p.Create(tenantID, uuid.New(), userID, "owner")
+		m, _ := p.Create(tenantID, seedHousehold(t, db, tenantID), userID, "owner")
 
 		body := `{"data":{"type":"memberships","id":"` + m.Id().String() + `","attributes":{"role":"admin"}}}`
 		req := httptest.NewRequest(http.MethodPatch, "/memberships/"+m.Id().String(), bytes.NewBufferString(body))

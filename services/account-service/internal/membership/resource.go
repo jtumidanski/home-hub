@@ -41,8 +41,12 @@ func listHandler(db *gorm.DB) server.GetHandler {
 					server.WriteError(w, http.StatusBadRequest, "Invalid Filter", "filter[householdId] must be a valid UUID")
 					return
 				}
-				models, err := proc.ByHouseholdProvider(householdID)()
+				models, err := proc.ByHouseholdAuthorized(t.UserId(), householdID)
 				if err != nil {
+					if errors.Is(err, ErrNotMember) {
+						server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
+						return
+					}
 					d.Logger().WithError(err).Error("Failed to list household memberships")
 					server.WriteError(w, http.StatusInternalServerError, "Error", "")
 					return
@@ -94,8 +98,16 @@ func createHandler(db *gorm.DB) server.InputHandler[CreateRequest] {
 		return func(w http.ResponseWriter, r *http.Request) {
 			t := tenantctx.MustFromContext(r.Context())
 			proc := NewProcessor(d.Logger(), r.Context(), db)
-			m, err := proc.Create(t.Id(), input.HouseholdId, input.UserId, input.Role)
+			m, err := proc.CreateAuthorized(t.UserId(), input.HouseholdId, input.UserId, input.Role)
 			if err != nil {
+				if errors.Is(err, ErrNotAuthorized) || errors.Is(err, ErrOnlyOwnerGrantsOwner) {
+					server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
+					return
+				}
+				if errors.Is(err, ErrInvalidRole) {
+					server.WriteError(w, http.StatusUnprocessableEntity, "Unprocessable Entity", err.Error())
+					return
+				}
 				if errors.Is(err, ErrHouseholdIDRequired) || errors.Is(err, ErrUserIDRequired) || errors.Is(err, ErrRoleRequired) {
 					d.Logger().WithError(err).Error("Validation failed")
 					server.WriteError(w, http.StatusBadRequest, "Validation Failed", err.Error())
@@ -132,7 +144,7 @@ func updateHandler(db *gorm.DB) server.InputHandler[UpdateRequest] {
 						server.WriteError(w, http.StatusBadRequest, "Validation Failed", err.Error())
 						return
 					}
-					if errors.Is(err, ErrNotAuthorized) || errors.Is(err, ErrCannotModifySelf) || errors.Is(err, ErrCannotModifyOwner) {
+					if errors.Is(err, ErrNotAuthorized) || errors.Is(err, ErrCannotModifySelf) || errors.Is(err, ErrCannotModifyOwner) || errors.Is(err, ErrOnlyOwnerGrantsOwner) {
 						server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
 						return
 					}

@@ -10,6 +10,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
@@ -53,9 +54,14 @@ func listHandler(db *gorm.DB) server.GetHandler {
 				return
 			}
 
+			t := tenantctx.MustFromContext(r.Context())
 			proc := NewProcessor(d.Logger(), r.Context(), db)
-			models, err := proc.ByHouseholdPendingProvider(householdID)()
+			models, err := proc.ByHouseholdPendingAuthorized(t.UserId(), householdID)
 			if err != nil {
+				if errors.Is(err, membership.ErrNotMember) {
+					server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
+					return
+				}
 				d.Logger().WithError(err).Error("Failed to list invitations")
 				server.WriteError(w, http.StatusInternalServerError, "Error", "")
 				return
@@ -116,7 +122,7 @@ func createHandler(db *gorm.DB) server.InputHandler[CreateRequest] {
 			proc := NewProcessor(d.Logger(), r.Context(), db)
 			m, err := proc.Create(t.Id(), input.HouseholdID, input.Email, input.Role, t.UserId())
 			if err != nil {
-				if errors.Is(err, ErrNotAuthorized) {
+				if errors.Is(err, ErrNotAuthorized) || errors.Is(err, ErrOnlyOwnerGrantsOwner) {
 					server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
 					return
 				}

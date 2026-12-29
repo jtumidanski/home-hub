@@ -10,6 +10,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
@@ -41,8 +42,9 @@ func InitializeIdentityRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi
 func listHandler(db *gorm.DB) server.GetHandler {
 	return func(d *server.HandlerDependency, c *server.HandlerContext) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			t := tenantctx.MustFromContext(r.Context())
 			proc := NewProcessor(d.Logger(), r.Context(), db)
-			models, err := proc.AllProvider()()
+			models, err := proc.ByUserProvider(t.UserId())()
 			if err != nil {
 				d.Logger().WithError(err).Error("Failed to list households")
 				server.WriteError(w, http.StatusInternalServerError, "Error", "")
@@ -96,8 +98,9 @@ func getHandler(db *gorm.DB) server.GetHandler {
 	return func(d *server.HandlerDependency, c *server.HandlerContext) http.HandlerFunc {
 		return server.ParseID("id", func(id uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
+				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				m, err := proc.ByIDProvider(id)()
+				m, err := proc.ByIDAuthorized(t.UserId(), id)
 				if err != nil {
 					if errors.Is(err, gorm.ErrRecordNotFound) {
 						d.Logger().WithError(err).Error("Household not found")
@@ -124,9 +127,14 @@ func listMembersHandler(db *gorm.DB) server.GetHandler {
 	return func(d *server.HandlerDependency, c *server.HandlerContext) http.HandlerFunc {
 		return server.ParseID("id", func(id uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
+				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				members, err := proc.MembersByHousehold(id)
+				members, err := proc.MembersByHouseholdAuthorized(t.UserId(), id)
 				if err != nil {
+					if errors.Is(err, gorm.ErrRecordNotFound) {
+						server.WriteError(w, http.StatusNotFound, "Not Found", "")
+						return
+					}
 					d.Logger().WithError(err).Error("Failed to list household members")
 					server.WriteError(w, http.StatusInternalServerError, "Error", "")
 					return
@@ -147,12 +155,17 @@ func updateHandler(db *gorm.DB) server.InputHandler[UpdateRequest] {
 	return func(d *server.HandlerDependency, c *server.HandlerContext, input UpdateRequest) http.HandlerFunc {
 		return server.ParseID("id", func(id uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
+				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				m, err := proc.Update(id, input.Name, input.Timezone, input.Units, input.Latitude, input.Longitude, input.LocationName)
+				m, err := proc.UpdateAuthorized(t.UserId(), id, input.Name, input.Timezone, input.Units, input.Latitude, input.Longitude, input.LocationName)
 				if err != nil {
 					if errors.Is(err, gorm.ErrRecordNotFound) {
 						d.Logger().WithError(err).Error("Household not found")
 						server.WriteError(w, http.StatusNotFound, "Not Found", "")
+						return
+					}
+					if errors.Is(err, membership.ErrNotAuthorized) {
+						server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
 						return
 					}
 					if isValidationError(err) {

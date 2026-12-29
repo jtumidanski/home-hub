@@ -8,8 +8,11 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/preference"
+	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/model"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 var (
@@ -18,6 +21,10 @@ var (
 	ErrCannotModifyOwner = errors.New("admin cannot modify an owner's role")
 	ErrCannotRemoveOwner = errors.New("admin cannot remove an owner")
 	ErrLastOwner         = errors.New("cannot leave: you are the last owner of this household")
+
+	ErrNotMember            = errors.New("user is not a member of this household")
+	ErrOnlyOwnerGrantsOwner = errors.New("only an owner may grant the owner role")
+	ErrInvalidRole          = errors.New("membership role must be owner, admin, editor, or viewer")
 )
 
 type Processor struct {
@@ -66,28 +73,101 @@ func (p *Processor) UpdateRole(id uuid.UUID, role string) (Model, error) {
 	return Make(e)
 }
 
+// AccessTo reports the user's membership of the household in the tenant. A
+// uuid.Nil tenantID matches any tenant. A uuid.Nil householdID is a denial:
+// the checker would otherwise answer for the tenant alone.
+func (p *Processor) AccessTo(userID, tenantID, householdID uuid.UUID) (sharedauth.Access, error) {
+	if householdID == uuid.Nil {
+		return sharedauth.Access{}, nil
+	}
+	return access.NewChecker(p.db).Check(p.ctx, userID, tenantID, householdID)
+}
+
+// ByHouseholdAuthorized lists a household's memberships for one of its members,
+// within the active tenant.
+func (p *Processor) ByHouseholdAuthorized(requesterID, householdID uuid.UUID) ([]Model, error) {
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return nil, ErrNotMember
+	}
+	requester, err := p.AccessTo(requesterID, t.Id(), householdID)
+	if err != nil {
+		return nil, err
+	}
+	if !requester.Allowed {
+		return nil, ErrNotMember
+	}
+	return p.ByHouseholdProvider(householdID)()
+}
+
+// CreateAuthorized adds a member to a household:
+// - Requester must be owner or admin in the household
+// - Only an owner may grant owner
+// The membership takes the household's tenant, which need not be the active one.
+func (p *Processor) CreateAuthorized(requesterID, householdID, userID uuid.UUID, role string) (Model, error) {
+	switch {
+	case householdID == uuid.Nil:
+		return Model{}, ErrHouseholdIDRequired
+	case userID == uuid.Nil:
+		return Model{}, ErrUserIDRequired
+	case role == "":
+		return Model{}, ErrRoleRequired
+	}
+
+	requester, err := p.AccessTo(requesterID, uuid.Nil, householdID)
+	if err != nil {
+		return Model{}, err
+	}
+	if !requester.Allowed || !access.IsPrivileged(requester.Role) {
+		return Model{}, ErrNotAuthorized
+	}
+	if role == access.RoleOwner && requester.Role != access.RoleOwner {
+		return Model{}, ErrOnlyOwnerGrantsOwner
+	}
+	if !validRoles[role] {
+		return Model{}, ErrInvalidRole
+	}
+
+	ctx := tenantctx.WithContext(p.ctx, tenantctx.New(requester.TenantID, uuid.Nil, requesterID))
+	return NewProcessor(p.l, ctx, p.db).Create(requester.TenantID, householdID, userID, role)
+}
+
 // UpdateRoleAuthorized updates a membership's role with authorization checks:
+// - A requester outside the household gets gorm.ErrRecordNotFound
 // - Requester must be owner or admin in the household
 // - Admin cannot modify an owner's role
 // - User cannot modify their own role
+// - Only an owner may grant owner
 func (p *Processor) UpdateRoleAuthorized(id uuid.UUID, role string, requesterID uuid.UUID) (Model, error) {
 	target, err := p.ByIDProvider(id)()
 	if err != nil {
 		return Model{}, err
 	}
 
-	requester, err := p.ByHouseholdAndUserProvider(target.HouseholdID(), requesterID)()
+	requester, err := p.AccessTo(requesterID, target.TenantID(), target.HouseholdID())
 	if err != nil {
-		return Model{}, ErrNotAuthorized
+		return Model{}, err
 	}
-	if requester.Role() != "owner" && requester.Role() != "admin" {
+	if !requester.Allowed {
+		return Model{}, gorm.ErrRecordNotFound
+	}
+	if !access.IsPrivileged(requester.Role) {
 		return Model{}, ErrNotAuthorized
 	}
 	if target.UserID() == requesterID {
 		return Model{}, ErrCannotModifySelf
 	}
-	if requester.Role() == "admin" && target.Role() == "owner" {
-		return Model{}, ErrCannotModifyOwner
+	if requester.Role != access.RoleOwner {
+		if target.Role() == access.RoleOwner {
+			return Model{}, ErrCannotModifyOwner
+		}
+		if role == access.RoleOwner {
+			return Model{}, ErrOnlyOwnerGrantsOwner
+		}
+	}
+	// UpdateRole saves before it validates.
+	if role == "" {
+		return Model{}, ErrRoleRequired
 	}
 
 	return p.UpdateRole(id, role)
@@ -96,6 +176,7 @@ func (p *Processor) UpdateRoleAuthorized(id uuid.UUID, role string, requesterID 
 // DeleteAuthorized deletes a membership with authorization checks:
 // - Self-deletion (leave): allowed for any member, blocked if last owner
 // - Admin/owner deletion: allowed, admin cannot remove owner
+// - A requester outside the household gets gorm.ErrRecordNotFound
 func (p *Processor) DeleteAuthorized(id uuid.UUID, requesterID uuid.UUID) error {
 	target, err := p.ByIDProvider(id)()
 	if err != nil {
@@ -106,7 +187,7 @@ func (p *Processor) DeleteAuthorized(id uuid.UUID, requesterID uuid.UUID) error 
 
 	if isSelf {
 		// Last-owner guard
-		if target.Role() == "owner" {
+		if target.Role() == access.RoleOwner {
 			count, err := p.CountOwnersByHousehold(target.HouseholdID())
 			if err != nil {
 				return err
@@ -117,14 +198,17 @@ func (p *Processor) DeleteAuthorized(id uuid.UUID, requesterID uuid.UUID) error 
 		}
 	} else {
 		// Not self — requires owner/admin
-		requester, err := p.ByHouseholdAndUserProvider(target.HouseholdID(), requesterID)()
+		requester, err := p.AccessTo(requesterID, target.TenantID(), target.HouseholdID())
 		if err != nil {
+			return err
+		}
+		if !requester.Allowed {
+			return gorm.ErrRecordNotFound
+		}
+		if !access.IsPrivileged(requester.Role) {
 			return ErrNotAuthorized
 		}
-		if requester.Role() != "owner" && requester.Role() != "admin" {
-			return ErrNotAuthorized
-		}
-		if requester.Role() == "admin" && target.Role() == "owner" {
+		if requester.Role != access.RoleOwner && target.Role() == access.RoleOwner {
 			return ErrCannotRemoveOwner
 		}
 	}
