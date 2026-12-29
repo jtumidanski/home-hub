@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/api/client", () => ({
-  api: { get: vi.fn().mockResolvedValue({ data: {} }) },
+  api: { get: vi.fn().mockResolvedValue({ data: {} }), clearHousehold: vi.fn() },
 }));
 
 describe("sportsService.getNflScoreboard", () => {

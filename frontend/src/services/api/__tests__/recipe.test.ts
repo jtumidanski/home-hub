@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api/client", () => ({
   api: {
     setTenant: vi.fn(),
+    clearHousehold: vi.fn(),
     upload: vi.fn().mockResolvedValue({ data: { id: "img-1", type: "recipe-images", attributes: {} } }),
     delete: vi.fn().mockResolvedValue(undefined),
     get: vi.fn().mockResolvedValue({ data: [], meta: { total: 0, page: 1, pageSize: 20 } }),

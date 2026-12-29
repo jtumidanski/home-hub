@@ -13,6 +13,8 @@ export type ErrorType =
 export interface AppError {
   message: string;
   status?: number;
+  /** The JSON:API `errors[0].code`, when the server sent one. */
+  code?: string;
   type: ErrorType;
 }
 
@@ -92,6 +94,7 @@ export function createErrorFromUnknown(
     return {
       message: error.message || fallbackMessage,
       status: error.status,
+      ...(error.code ? { code: error.code } : {}),
       type: classifyStatus(error.status),
     };
   }
@@ -132,6 +135,23 @@ function classifyErrorMessage(message: string): ErrorType {
 export function isRetryableError(error: unknown): boolean {
   const appError = createErrorFromUnknown(error);
   return appError.type === "network" || appError.type === "server" || appError.type === "rate-limited";
+}
+
+// The household-access codes: retrying cannot change the answer quickly, and a
+// denial is recovered by refetching the context instead.
+function isContextError(error: unknown): boolean {
+  const code = (error as AppError | null)?.code;
+  return code === "context_forbidden" || code === "membership_unavailable";
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (isAuthError(error) || isContextError(error)) return false;
+  return failureCount < 3;
+}
+
+export function shouldRetryMutation(failureCount: number, error: unknown): boolean {
+  if (isContextError(error)) return false;
+  return failureCount < 1;
 }
 
 export function requiresAuthentication(error: unknown): boolean {

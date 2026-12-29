@@ -5,6 +5,8 @@ import {
   isRetryableError,
   requiresAuthentication,
   getErrorMessage,
+  shouldRetryQuery,
+  shouldRetryMutation,
 } from "../errors";
 
 describe("createErrorFromUnknown", () => {
@@ -166,5 +168,44 @@ describe("getErrorMessage", () => {
 
   it("returns fallback for non-Error values", () => {
     expect(getErrorMessage(42, "custom fallback")).toBe("custom fallback");
+  });
+});
+
+describe("JSON:API error code", () => {
+  it("keeps the code on ApiRequestError and AppError", () => {
+    const error = new ApiRequestError("Denied", 403, "context_forbidden");
+    expect(error.code).toBe("context_forbidden");
+    expect(createErrorFromUnknown(error).code).toBe("context_forbidden");
+  });
+
+  it("is absent when there is none", () => {
+    const error = new ApiRequestError("Denied", 403);
+    expect(error.code).toBeUndefined();
+    expect(createErrorFromUnknown(error)).not.toHaveProperty("code");
+  });
+});
+
+describe("retry predicates", () => {
+  const appError = (status: number, code?: string) =>
+    createErrorFromUnknown(new ApiRequestError("x", status, code));
+
+  it.each(["context_forbidden", "membership_unavailable"])("never retries %s", (code) => {
+    const error = appError(code === "context_forbidden" ? 403 : 503, code);
+    expect(shouldRetryQuery(0, error)).toBe(false);
+    expect(shouldRetryMutation(0, error)).toBe(false);
+  });
+
+  it("still retries other server errors", () => {
+    for (const error of [appError(500), appError(503), appError(502, "other")]) {
+      expect(shouldRetryQuery(0, error)).toBe(true);
+      expect(shouldRetryQuery(2, error)).toBe(true);
+      expect(shouldRetryQuery(3, error)).toBe(false);
+      expect(shouldRetryMutation(0, error)).toBe(true);
+      expect(shouldRetryMutation(1, error)).toBe(false);
+    }
+  });
+
+  it("does not retry queries on auth errors", () => {
+    expect(shouldRetryQuery(0, appError(403))).toBe(false);
   });
 });

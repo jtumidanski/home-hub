@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/providers/auth-provider";
 import { api } from "@/lib/api/client";
 import { accountService } from "@/services/api/account";
@@ -22,6 +22,12 @@ interface IncludedResource {
 }
 
 interface ContextQueryData {
+  data?: {
+    relationships?: {
+      tenant?: { data?: { id: string } | null };
+      activeHousehold?: { data?: { id: string } | null };
+    };
+  };
   included?: IncludedResource[];
 }
 
@@ -47,9 +53,34 @@ function isHousehold(resource: IncludedResource): resource is IncludedResource &
   );
 }
 
-function getIncludedResources(queryClient: ReturnType<typeof useQueryClient>): IncludedResource[] {
-  const data = queryClient.getQueryData(contextKeys.current()) as ContextQueryData | undefined;
-  return data?.included ?? [];
+function getContextData(queryClient: QueryClient): ContextQueryData | undefined {
+  return queryClient.getQueryData(contextKeys.current()) as ContextQueryData | undefined;
+}
+
+function getIncludedResources(queryClient: QueryClient): IncludedResource[] {
+  return getContextData(queryClient)?.included ?? [];
+}
+
+function getActiveContext(queryClient: QueryClient): string {
+  const relationships = getContextData(queryClient)?.data?.relationships;
+  return `${relationships?.tenant?.data?.id ?? ""}:${relationships?.activeHousehold?.data?.id ?? ""}`;
+}
+
+/**
+ * Refetches the context after the backend denied it. If the active tenant or
+ * household moved, everything else cached belongs to the old one and is dropped.
+ * A failed refetch keeps the previous data, so nothing is removed.
+ */
+async function recoverContext(queryClient: QueryClient): Promise<void> {
+  const before = getActiveContext(queryClient);
+  await queryClient.refetchQueries({ queryKey: contextKeys.current() });
+  if (getActiveContext(queryClient) === before) return;
+
+  api.clearCache();
+  // This must follow the refetch without yielding to a render: removing a query
+  // that is fetching leaves its mounted observer pending until it rerenders.
+  const contextHash = hashKey(contextKeys.current());
+  queryClient.removeQueries({ predicate: (query) => query.queryHash !== contextHash });
 }
 
 export function TenantProvider({ children }: { children: ReactNode }) {
@@ -92,6 +123,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     }
   }, [household]);
 
+  useEffect(() => api.onContextForbidden(() => recoverContext(queryClient)), [queryClient]);
+
   const setActiveHousehold = useCallback(
     async (newHouseholdId: string) => {
       if (!tenant || !preferenceId) return;
@@ -111,6 +144,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   }
   if (household) {
     api.setHousehold(household);
+  } else {
+    api.clearHousehold();
   }
 
   return (

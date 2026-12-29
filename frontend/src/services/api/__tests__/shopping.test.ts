@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api/client", () => ({
   api: {
     setTenant: vi.fn(),
+    clearHousehold: vi.fn(),
     post: vi.fn().mockResolvedValue({ data: {} }),
     delete: vi.fn().mockResolvedValue(undefined),
   },

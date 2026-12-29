@@ -36,6 +36,8 @@ const MAX_RETRY_DELAY = 10000;
 const SHORT_TTL = 30_000;
 const LONG_TTL = 300_000;
 
+const CONTEXT_PATH = "/contexts/current";
+
 function isRetryableStatus(status: number): boolean {
   return status >= 500 || status === 429;
 }
@@ -63,6 +65,9 @@ class ApiClient {
   private cache = new Map<string, CacheEntry>();
   private refreshPromise: Promise<boolean> | null = null;
   private isRedirecting = false;
+
+  private contextForbiddenHandler: (() => Promise<void>) | null = null;
+  private contextForbiddenPromise: Promise<void> | null = null;
 
   onAuthFailure: (() => void) | null = null;
 
@@ -131,6 +136,54 @@ class ApiClient {
     this.householdId = null;
   }
 
+  clearHousehold() {
+    this.householdId = null;
+  }
+
+  /**
+   * Registers the recovery handler for requests the backend refuses because the
+   * caller lost access to the active tenant or household. Returns an
+   * unsubscribe function.
+   */
+  onContextForbidden(handler: () => Promise<void>): () => void {
+    this.contextForbiddenHandler = handler;
+    return () => {
+      if (this.contextForbiddenHandler === handler) this.contextForbiddenHandler = null;
+    };
+  }
+
+  // Concurrent denials share one handler run. The failing request does not wait
+  // for it, and its outcome is ignored.
+  private notifyContextForbidden(path: string, status: number, code: string | undefined) {
+    if (status !== 403 || code !== "context_forbidden") return;
+    // The handler refetches the context, so the context query must not re-enter it.
+    if (path.split("?")[0] === CONTEXT_PATH) return;
+    const handler = this.contextForbiddenHandler;
+    if (!handler || this.contextForbiddenPromise) return;
+    this.contextForbiddenPromise = Promise.resolve()
+      .then(handler)
+      .catch(() => {
+        // A later denial calls the handler again.
+      })
+      .finally(() => {
+        this.contextForbiddenPromise = null;
+      });
+  }
+
+  private contextKey(): string {
+    return `${this.tenantId ?? ""}:${this.householdId ?? ""}`;
+  }
+
+  // Reads a clone so that the caller can still read the body.
+  private async peekErrorCode(response: Response): Promise<string | undefined> {
+    try {
+      const body = await response.clone?.().json();
+      return body?.errors?.[0]?.code;
+    } catch {
+      return undefined;
+    }
+  }
+
   private buildHeaders(contentType?: string, options?: RequestOptions): Record<string, string> {
     const headers: Record<string, string> = { Accept: "application/vnd.api+json" };
     if (contentType) headers["Content-Type"] = contentType;
@@ -172,6 +225,10 @@ class ApiClient {
         });
 
         if (!response.ok && isRetryableStatus(response.status) && attempt < maxRetries) {
+          // The backend could not check membership; the query layer does not retry this either.
+          if (response.status === 503 && (await this.peekErrorCode(response)) === "membership_unavailable") {
+            return response;
+          }
           const delay = Math.min(baseDelay * Math.pow(2, attempt), MAX_RETRY_DELAY);
           await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
@@ -233,7 +290,7 @@ class ApiClient {
 
   async get<T>(path: string, options?: RequestOptions): Promise<T> {
     const url = `${this.baseUrl}${path}`;
-    const dedupeKey = `GET:${url}:${this.tenantId ?? ""}`;
+    const dedupeKey = `GET:${url}:${this.contextKey()}`;
 
     if (options?.cache) {
       const cached = this.getCached<T>(dedupeKey, options);
@@ -241,7 +298,7 @@ class ApiClient {
 
       if (cached?.stale) {
         // Return stale value and revalidate in background
-        this.revalidate<T>(url, dedupeKey, options);
+        this.revalidate<T>(path, dedupeKey, options);
         return cached.value;
       }
     }
@@ -255,7 +312,7 @@ class ApiClient {
       if (response.status === 401 && !this.isRefreshPath(path)) {
         return this.handleUnauthorized<T>(() => fetcher());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       const result = await response.json() as T;
       this.setCache(dedupeKey, result, options);
       return result;
@@ -276,11 +333,11 @@ class ApiClient {
       if (response.status === 401 && !this.isRefreshPath(path)) {
         return this.handleUnauthorized<string>(() => fetcher());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       return response.text();
     };
     if (options?.skipDeduplication) return fetcher();
-    return this.deduplicatedRequest(`GET:${url}:${this.tenantId ?? ""}`, fetcher);
+    return this.deduplicatedRequest(`GET:${url}:${this.contextKey()}`, fetcher);
   }
 
   async getList<T>(path: string, options?: RequestOptions): Promise<T[]> {
@@ -293,7 +350,7 @@ class ApiClient {
 
   async post<T = void>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
     const url = `${this.baseUrl}${path}`;
-    const dedupeKey = `POST:${url}:${this.tenantId ?? ""}:${JSON.stringify(body ?? null)}`;
+    const dedupeKey = `POST:${url}:${this.contextKey()}:${JSON.stringify(body ?? null)}`;
 
     const fetcher = async (): Promise<T> => {
       const hasBody = body !== undefined && body !== null;
@@ -313,7 +370,7 @@ class ApiClient {
       if (response.status === 401 && !this.isRefreshPath(path)) {
         return this.handleUnauthorized<T>(() => fetcher());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
 
       const contentLength = response.headers?.get?.("content-length");
       if (response.status === 204 || contentLength === "0") {
@@ -344,7 +401,7 @@ class ApiClient {
       if (response.status === 401) {
         return this.handleUnauthorized<T>(() => doRequest());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       return response.json() as Promise<T>;
     };
     return doRequest();
@@ -365,7 +422,7 @@ class ApiClient {
       if (response.status === 401) {
         return this.handleUnauthorized<T>(() => doRequest());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       return response.json() as Promise<T>;
     };
     return doRequest();
@@ -385,7 +442,7 @@ class ApiClient {
       if (response.status === 401) {
         return this.handleUnauthorized<void>(() => doRequest());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
     };
     return doRequest();
   }
@@ -417,7 +474,7 @@ class ApiClient {
       if (response.status === 401) {
         return this.handleUnauthorized<T>(() => doRequest());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       return response.json() as Promise<T>;
     };
     return doRequest();
@@ -440,7 +497,7 @@ class ApiClient {
       if (response.status === 401) {
         return this.handleUnauthorized<Blob>(() => doRequest());
       }
-      if (!response.ok) throw await this.handleError(response);
+      if (!response.ok) throw await this.handleError(path, response);
       return response.blob();
     };
     return doRequest();
@@ -454,16 +511,18 @@ class ApiClient {
     this.cache.clear();
   }
 
-  private async revalidate<T>(url: string, cacheKey: string, options?: RequestOptions): Promise<void> {
+  private async revalidate<T>(path: string, cacheKey: string, options?: RequestOptions): Promise<void> {
     try {
       const response = await this.fetchWithRetry(
-        url,
+        `${this.baseUrl}${path}`,
         { credentials: "include", headers: this.buildHeaders(undefined, options) },
         { ...options, skipDeduplication: true },
       );
       if (response.ok) {
         const result = await response.json() as T;
         this.setCache(cacheKey, result, options);
+      } else {
+        await this.handleError(path, response);
       }
     } catch {
       // Revalidation failures are silent; stale data continues to be served
@@ -518,11 +577,22 @@ class ApiClient {
             resolve(undefined as unknown as T);
           }
         } else {
+          let detail: string | undefined;
+          let code: string | undefined;
+          try {
+            const error = JSON.parse(xhr.responseText).errors?.[0];
+            detail = error?.detail || error?.title;
+            code = error?.code;
+          } catch {
+            // Not a JSON body; fall back to the status line.
+          }
+          this.notifyContextForbidden(path, xhr.status, code);
           reject(
             transformError(
               new ApiRequestError(
-                xhr.statusText || `Upload failed with status ${xhr.status}`,
+                detail || xhr.statusText || `Upload failed with status ${xhr.status}`,
                 xhr.status,
+                code,
               ),
             ),
           );
@@ -548,11 +618,13 @@ class ApiClient {
     });
   }
 
-  private async handleError(response: Response): Promise<AppError> {
+  private async handleError(path: string, response: Response): Promise<AppError> {
     try {
       const body = await response.json();
       const detail = body.errors?.[0]?.detail || body.errors?.[0]?.title || "Request failed";
-      return transformError(new ApiRequestError(detail, response.status));
+      const code: string | undefined = body.errors?.[0]?.code;
+      this.notifyContextForbidden(path, response.status, code);
+      return transformError(new ApiRequestError(detail, response.status, code));
     } catch {
       return transformError(
         new ApiRequestError(`Request failed with status ${response.status}`, response.status),
@@ -563,11 +635,13 @@ class ApiClient {
 
 export class ApiRequestError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
+    if (code) this.code = code;
   }
 }
 

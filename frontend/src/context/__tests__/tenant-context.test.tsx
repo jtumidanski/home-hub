@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { TenantProvider, useTenant } from "../tenant-context";
 import { contextKeys } from "@/lib/hooks/api/use-context";
@@ -16,6 +16,9 @@ vi.mock("@/lib/api/client", () => ({
     setTenant: vi.fn(),
     setHousehold: vi.fn(),
     clearTenant: vi.fn(),
+    clearHousehold: vi.fn(),
+    clearCache: vi.fn(),
+    onContextForbidden: vi.fn(() => () => {}),
   },
 }));
 
@@ -188,6 +191,75 @@ describe("TenantProvider / useTenant", () => {
 
     await waitFor(() => {
       expect(mockApi.clearTenant).toHaveBeenCalled();
+    });
+  });
+
+  it("clears the household header for a tenant without an active household", () => {
+    const context = buildAppContext();
+    mockUseAuth.mockReturnValue(mockAuthValue({
+      ...context,
+      relationships: { ...context.relationships, activeHousehold: undefined },
+    } as unknown as ReturnType<typeof buildAppContext>));
+
+    renderHook(() => useTenant(), { wrapper: createWrapper(makeQueryClient()) });
+
+    expect(mockApi.setTenant).toHaveBeenCalled();
+    expect(mockApi.clearHousehold).toHaveBeenCalled();
+    expect(mockApi.setHousehold).not.toHaveBeenCalled();
+  });
+
+  describe("when household access is lost", () => {
+    async function fireHandler(next: ReturnType<typeof buildAppContext> | Error) {
+      mockUseAuth.mockReturnValue(mockAuthValue(buildAppContext()));
+      const queryClient = makeQueryClient();
+      const queryFn = vi.fn()
+        .mockResolvedValueOnce({ data: buildAppContext() })
+        .mockImplementation(() =>
+          next instanceof Error ? Promise.reject(next) : Promise.resolve({ data: next }),
+        );
+      const observer = new QueryObserver(queryClient, { queryKey: contextKeys.current(), queryFn });
+      const stop = observer.subscribe(() => {});
+      await waitFor(() => expect(observer.getCurrentResult().data).toBeDefined());
+      queryClient.setQueryData(["recipes", "tenant-1", "household-1"], ["a"]);
+      queryClient.setQueryData(["auth", "me"], { id: "user-1" });
+
+      const { unmount } = renderHook(() => useTenant(), { wrapper: createWrapper(queryClient) });
+      const handler = mockApi.onContextForbidden.mock.calls[0]![0];
+      await act(() => handler());
+
+      const keys = queryClient.getQueryCache().getAll().map((q) => q.queryKey);
+      stop();
+      unmount();
+      return { keys, queryFn };
+    }
+
+    it.each([
+      ["household", buildAppContext({ householdId: "household-2" })],
+      ["tenant", buildAppContext({ tenantId: "tenant-2" })],
+    ])("removes every other query when the %s changed", async (_name, next) => {
+      const { keys, queryFn } = await fireHandler(next);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(keys).toEqual([contextKeys.current()]);
+      expect(mockApi.clearCache).toHaveBeenCalled();
+    });
+
+    it.each([
+      ["nothing changed", buildAppContext()],
+      ["the refetch failed", new Error("boom")],
+    ])("removes nothing when %s", async (_name, next) => {
+      const { keys, queryFn } = await fireHandler(next);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(keys).toHaveLength(3);
+      expect(mockApi.clearCache).not.toHaveBeenCalled();
+    });
+
+    it("unsubscribes on unmount", () => {
+      const unsubscribe = vi.fn();
+      mockApi.onContextForbidden.mockReturnValueOnce(unsubscribe);
+      mockUseAuth.mockReturnValue(mockAuthValue(buildAppContext()));
+      const { unmount } = renderHook(() => useTenant(), { wrapper: createWrapper(makeQueryClient()) });
+      unmount();
+      expect(unsubscribe).toHaveBeenCalled();
     });
   });
 

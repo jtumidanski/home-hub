@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { ApiRequestError } from "../client";
+import { ApiRequestError, api } from "../client";
 
 // We test ApiRequestError directly and the ApiClient via fetch mocking
 const originalFetch = globalThis.fetch;
@@ -246,5 +246,212 @@ describe("ApiClient", () => {
     const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]!;
     expect(url).toBe("/api/v1/recipes/r1/image");
     expect(init.method).toBe("PUT");
+  });
+});
+
+describe("ApiClient household access", () => {
+  const fetchMock = () => globalThis.fetch as ReturnType<typeof vi.fn>;
+  let unsubscribe: (() => void) | undefined;
+
+  const ok = () => new Response(JSON.stringify({ data: [] }), { status: 200 });
+  const failure = (status: number, code?: string) =>
+    new Response(JSON.stringify({ errors: [{ detail: "nope", ...(code ? { code } : {}) }] }), { status });
+  const forbidden = () => failure(403, "context_forbidden");
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    globalThis.fetch = vi.fn();
+    api.clearTenant();
+    api.clearCache();
+    api.clearPendingRequests();
+    api.setTenant({ id: "t-1" });
+    api.setHousehold({ id: "h-1" });
+  });
+
+  afterEach(() => {
+    unsubscribe?.();
+    unsubscribe = undefined;
+    globalThis.fetch = originalFetch;
+  });
+
+  function subscribe(handler: () => Promise<void> = () => Promise.resolve()) {
+    const spy = vi.fn(handler);
+    unsubscribe = api.onContextForbidden(spy);
+    return spy;
+  }
+
+  it.each([
+    ["get", () => api.get("/x")],
+    ["getText", () => api.getText("/x")],
+    ["post", () => api.post("/x", { a: 1 })],
+  ])("dedupes %s per household", async (_name, call) => {
+    fetchMock().mockImplementation(() => Promise.resolve(ok()));
+    const first = call();
+    api.setHousehold({ id: "h-2" });
+    const second = call();
+    await Promise.all([first, second]);
+    expect(fetchMock()).toHaveBeenCalledTimes(2);
+  });
+
+  it("caches get per household", async () => {
+    fetchMock().mockImplementation(() => Promise.resolve(ok()));
+    const options = { cache: { ttl: 60_000 } };
+    await api.get("/x", options);
+    api.setHousehold({ id: "h-2" });
+    await api.get("/x", options);
+    expect(fetchMock()).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the household header after clearHousehold", async () => {
+    fetchMock().mockImplementation(() => Promise.resolve(ok()));
+    api.clearHousehold();
+    await api.get("/x");
+    const headers = fetchMock().mock.calls[0]![1].headers;
+    expect(headers["X-Tenant-ID"]).toBe("t-1");
+    expect(headers["X-Household-ID"]).toBeUndefined();
+  });
+
+  it("calls the handler once for concurrent denials and again later", async () => {
+    let release!: () => void;
+    const handler = subscribe(() => new Promise<void>((resolve) => { release = resolve; }));
+    fetchMock().mockImplementation(() => Promise.resolve(forbidden()));
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, (_, i) => api.get(`/x/${i}`)),
+    );
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    release();
+    await flush();
+    await expect(api.get("/again")).rejects.toMatchObject({ status: 403, code: "context_forbidden", message: "nope" });
+    expect(handler).toHaveBeenCalledTimes(2);
+    release();
+  });
+
+  it.each([
+    ["get", () => api.get("/x")],
+    ["getText", () => api.getText("/x")],
+    ["post", () => api.post("/x", {})],
+    ["put", () => api.put("/x", {})],
+    ["patch", () => api.patch("/x", {})],
+    ["delete", () => api.delete("/x")],
+    ["upload", () => api.upload("/x", new FormData())],
+    ["download", () => api.download("/x")],
+  ])("calls the handler on a denied %s", async (_name, call) => {
+    const handler = subscribe();
+    fetchMock().mockImplementation(() => Promise.resolve(forbidden()));
+    await expect(call()).rejects.toMatchObject({ code: "context_forbidden" });
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls the handler on a denied background revalidation", async () => {
+    const handler = subscribe();
+    const options = { cache: { ttl: -1, staleWhileRevalidate: true } };
+    fetchMock().mockResolvedValueOnce(ok()).mockResolvedValueOnce(forbidden());
+    await api.get("/x", options);
+    await api.get("/x", options);
+    await flush();
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls the handler on a denied upload with progress", async () => {
+    const handler = subscribe();
+    class FakeXhr {
+      status = 403;
+      statusText = "Forbidden";
+      responseText = JSON.stringify({ errors: [{ detail: "denied", code: "context_forbidden" }] });
+      withCredentials = false;
+      upload = { addEventListener: () => {} };
+      private listeners: Record<string, () => void> = {};
+      open() {}
+      setRequestHeader() {}
+      addEventListener(name: string, fn: () => void) { this.listeners[name] = fn; }
+      send() { this.listeners["load"]!(); }
+    }
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    try {
+      await expect(api.upload("/x", new FormData(), { onProgress: () => {} })).rejects.toMatchObject({
+        message: "denied",
+        status: 403,
+        code: "context_forbidden",
+      });
+      await flush();
+      expect(handler).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not call the handler for a 403 without the code", async () => {
+    const handler = subscribe();
+    fetchMock().mockImplementation(() => Promise.resolve(failure(403)));
+    await expect(api.get("/x")).rejects.toMatchObject({ status: 403 });
+    await flush();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each(["/contexts/current", "/contexts/current?include=tenant"])(
+    "does not call the handler for %s",
+    async (path) => {
+      const handler = subscribe();
+      fetchMock().mockImplementation(() => Promise.resolve(forbidden()));
+      await expect(api.get(path)).rejects.toMatchObject({ code: "context_forbidden" });
+      await flush();
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("boom"))],
+    ["throws", (): Promise<void> => { throw new Error("boom"); }],
+  ])("swallows a handler that %s and calls it again", async (_name, impl) => {
+    const handler = subscribe(impl);
+    fetchMock().mockImplementation(() => Promise.resolve(forbidden()));
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "context_forbidden" });
+    await flush();
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "context_forbidden" });
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("unsubscribe removes only its own handler", async () => {
+    const first = vi.fn(() => Promise.resolve());
+    const removeFirst = api.onContextForbidden(first);
+    const second = subscribe();
+    removeFirst();
+    fetchMock().mockImplementation(() => Promise.resolve(forbidden()));
+    await expect(api.get("/x")).rejects.toBeDefined();
+    await flush();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry membership_unavailable", async () => {
+    fetchMock().mockImplementation(() => Promise.resolve(failure(503, "membership_unavailable")));
+    await expect(api.get("/x", { retryDelay: 1 })).rejects.toMatchObject({
+      status: 503,
+      code: "membership_unavailable",
+      message: "nope",
+    });
+    expect(fetchMock()).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["503 without a code", () => failure(503)],
+    ["503 with a non-JSON body", () => new Response("<html>", { status: 503 })],
+    ["500", () => failure(500, "membership_unavailable")],
+  ])("still retries a %s", async (_name, response) => {
+    fetchMock().mockImplementation(() => Promise.resolve(response()));
+    await expect(api.get("/x", { retryDelay: 1 })).rejects.toMatchObject({ type: "server" });
+    expect(fetchMock()).toHaveBeenCalledTimes(4);
+  });
+
+  it("has no code for a non-JSON error body", async () => {
+    fetchMock().mockImplementation(() => Promise.resolve(new Response("<html>", { status: 404 })));
+    const error = await api.get("/x").catch((e: unknown) => e);
+    expect(error).not.toHaveProperty("code");
   });
 });
