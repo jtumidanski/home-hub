@@ -186,3 +186,35 @@ Task 18: complete (commits 0e4f6a8..cb870ec)
 Task 18: gate PASS (0e4f6a8..cb870ec, --quick) ; `go test -race` not reconciled, re-run it in services/mcp-service. last-gated-commit cb870ec
 Note: for Tasks 19 and 20 (frontend), generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-18-brief.md`. Frontend facts are in `context.md`, sections "Frontend" and "Where things are".
 Handoff after Task 18 (context~188k, race run of Task 18 unreconciled)
+Task 18: `go test -race` PASS at cb870ec (re-run)
+Ruling: when the context refetch after a `context_forbidden` fails, the frontend removes nothing and a user who lost their last household reaches onboarding on the next page load — `/contexts/current` answers 500 there, which looks like an outage — one reload for that user.
+Agent: Task 19 type=task-implementer model=sonnet status=DONE commit=48c1824
+Agent: Task 19 type=task-reviewer model=sonnet verdict=CHANGES_REQUIRED caused-fix=yes
+Task 19: gate PASS (cb870ec..48c1824, --quick; frontend legs are skipped by --quick). last-gated-commit 48c1824
+Task 19: minor (deferred): the onboarding flow test passes without `clearHousehold`; only the unit test covers it. The integration test does not cover `api.clearCache()`
+Task 19: minor (deferred): if another context refetch delivers the new household before the denial, nothing is removed; entries of the old household stay until collected
+Task 19: minor (deferred): a context request already in flight is joined by the recovery refetch, so recovery can wait for the next denial
+Task 19: minor (deferred): a failed optimistic mutation can write its old-household snapshot back into the query cache after the removal
+Agent: Task 19 type=task-implementer model=sonnet status=DONE commit=44542b8
+Agent: Task 19 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 19: fix round 1/5 (1 addressed, 0 open; commits 48c1824..44542b8)
+Task 19: minor (deferred): no test covers `clearCache()` during the 401 retry of a cached `get`
+Task 19: complete (commits bfa74da..44542b8)
+Ruling: the API key dialog shows the server's message only for a 409 and a 400, through type guards in `errors.ts`; `createErrorFromUnknown` keeps discarding the message of an already transformed error — changing it would alter toasts across the app — a small cleanup if wrong.
+Agent: Task 20 type=task-implementer model=sonnet status=DONE commit=ffcf168
+Agent: Task 20 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 20: gate PASS (48c1824..ffcf168, --quick; frontend legs are skipped by --quick). last-gated-commit ffcf168
+Task 20: minor (deferred): no test covers the list invalidation after create or revoke, the `/auth/api-keys` paths, or `createApiKey.reset()`
+Task 20: minor (deferred): the closing revoke dialog can briefly show an empty key name; leaving the page while the key is on screen loses the key
+Task 20: note: phone layout was not checked in a real browser
+Task 20: complete (commits 44542b8..ffcf168)
+Agent: Task 21 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=064ad63
+Note: for Task 22 (`rollout.md`): the `internal-service-token` Secret appears to be missing in the cluster, so it must be created with a value before the new images run; and `kubectl apply -f deploy/k8s/` would overwrite real Secrets with the placeholders in `secrets.example.yaml`, so the runbook applies named files.
+Task 21: minor (deferred): neither CI nor `verify.sh` runs `tools/*_test.sh`, so `routing_test.sh` runs only by hand
+Agent: Task 21 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 21: gate PASS (ffcf168..064ad63, --quick). last-gated-commit 064ad63
+Task 21: minor (deferred): `routing_test.sh` does not check `scripts/{build,test}-all.sh`, nginx `depends_on`, replicas, strategy or startup probes
+Task 21: complete (commits ffcf168..064ad63)
+Note: for Task 22, `.superpowers/sdd/plan/task-22-brief.md` is generated with a `### Files` heading but has no patterns or constraints yet. Append them as in `task-21-brief.md`, together with every ledger line marked "deferred to Task 22" (Tasks 5, 6, 9, 10, 15) and the Task 22 note above. The plan's constraint about `LegacyMiddleware` is obsolete; commit trailers name Sonnet 5.6 (ruling in Task 1).
+Note: `tools/verify.sh --quick` skips the frontend legs, so Tasks 19 and 20 are covered so far only by the implementers' full `npm test`, `tsc -b` and `eslint` runs. The flagless run at branch end covers them.
+Handoff after Task 21 (3 tasks completed this session, context~160k)
