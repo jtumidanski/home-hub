@@ -162,3 +162,27 @@ Task 15: minor (deferred to Task 22): mcp-service README.md:7 says responses are
 Task 15: complete (commits d298d2c..5dc97a2)
 Note: for Task 16, generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-15-brief.md`. The limiter exists in `internal/ratelimit` and is not wired yet.
 Handoff after Task 15 (gate d8bf369..5dc97a2 unreconciled)
+Task 15: fix gate PASS (d8bf369..5dc97a2, --quick, re-run). last-gated-commit 5dc97a2
+Agent: Task 16 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=edb91ea
+Ruling: calls that fail the SDK's schema validation do not count against the rate limit — they reach no downstream service, and the limit protects those — a small server middleware if wrong.
+Agent: Task 16 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Ruling: Task 17 also makes the write log safe (`targets` runs inside panic recovery and only canonical UUIDs, or lists of them, are logged) and logs one warning per downstream 5xx or transport failure — Task 17 writes the first `targets` functions and edits that package — a small revert if wrong.
+Task 16: minor (deferred): the SDK's schema validation error echoes the argument value to the calling agent; it is not logged
+Task 16: complete (commits dbc1226..edb91ea)
+Task 16: gate PASS (5dc97a2..edb91ea, --quick) and `go test -race` PASS. last-gated-commit edb91ea
+Agent: Task 17 type=task-implementer model=sonnet status=DONE commit=0e4f6a8
+Agent: Task 17 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 17: gate PASS (edb91ea..0e4f6a8, --quick). last-gated-commit 0e4f6a8
+Ruling: the five non-blocking Task 17 findings go into Task 18 as one separate commit — same package, a few lines each, and wrong delete descriptions mislead an agent — no cost.
+Task 17: minor (deferred, predates branch): recipe-service `replaceTags` has no transaction and fails on duplicate tags in a PATCH, leaving a partial tag set
+Task 17: complete (commits edb91ea..0e4f6a8)
+Ruling: `update_meal_plan_item` takes no `recipe_id`, although the plan says "any of the above fields" — the endpoint has no such field and would silently ignore it — remove and add instead.
+Agent: Task 18 type=task-implementer model=sonnet status=DONE commit=cb870ec
+Agent: Task 18 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Ruling: the two inexact tool descriptions found in the Task 18 review are fixed in Task 21 as a separate small commit — they mislead slightly but block nothing, and Task 21 is the next task on the Go side — no cost. Details: findings section of `.superpowers/sdd/plan/task-18-review.md` (`plans_write.go:88` one plan per week, pinned by TestPlanShoppingDescriptions; `shopping_write.go:153` and `:54` re-categorizing on rename).
+Task 18: minor (deferred to Task 21, same commit): an `add_shopping_items` call refused by validation logs no `attempted` or `succeeded`, and no test covers that log
+Task 18: minor (deferred, predates branch): meal plan duplication ignores item-copy failures and can return a partial plan
+Task 18: complete (commits 0e4f6a8..cb870ec)
+Task 18: gate PASS (0e4f6a8..cb870ec, --quick) ; `go test -race` not reconciled, re-run it in services/mcp-service. last-gated-commit cb870ec
+Note: for Tasks 19 and 20 (frontend), generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-18-brief.md`. Frontend facts are in `context.md`, sections "Frontend" and "Where things are".
+Handoff after Task 18 (context~188k, race run of Task 18 unreconciled)
