@@ -163,6 +163,12 @@ func (f *FakeChecker) Check(_ context.Context, userID, tenantID, householdID uui
 // belong to (403 context_forbidden, after exactly one membership check). The
 // router's middleware must use e.Validator and fc. Entries in exempt are
 // "METHOD template"; each must match a route.
+//
+// A route is only counted as guarded when the probe request dispatches to it.
+// A route that the probe cannot reach, because another route shadows it or
+// because it needs a particular variable value, query or header, is reported
+// and needs an exempt entry. A prefix route is probed at its prefix and at a
+// subpath.
 func AssertRoutesGuarded(t testing.TB, router *mux.Router, e *Env, fc *FakeChecker, exempt ...string) {
 	t.Helper()
 
@@ -185,7 +191,13 @@ func AssertRoutesGuarded(t testing.TB, router *mux.Router, e *Env, fc *FakeCheck
 				used[entry] = true
 				continue
 			}
-			assertGuarded(t, router, e, fc, method, template)
+			paths := []string{fillPath(template)}
+			if isPrefix(r) {
+				paths = append(paths, strings.TrimSuffix(paths[0], "/")+"/"+uuid.NewString())
+			}
+			for _, path := range paths {
+				assertGuarded(t, router, r, e, fc, method, template, path)
+			}
 		}
 		return nil
 	})
@@ -202,9 +214,22 @@ func AssertRoutesGuarded(t testing.TB, router *mux.Router, e *Env, fc *FakeCheck
 	}
 }
 
-func assertGuarded(t testing.TB, router *mux.Router, e *Env, fc *FakeChecker, method, template string) {
+// isPrefix reports whether the route serves every path below its template: only
+// the regexp of a full path match is anchored at the end.
+func isPrefix(r *mux.Route) bool {
+	pattern, err := r.GetPathRegexp()
+	return err == nil && !strings.HasSuffix(pattern, "$")
+}
+
+func assertGuarded(t testing.TB, router *mux.Router, walked *mux.Route, e *Env, fc *FakeChecker, method, template, path string) {
 	t.Helper()
-	path := fillPath(template)
+
+	// Without this, the assertions below could pass against another route.
+	var match mux.RouteMatch
+	if !router.Match(httptest.NewRequest(method, path, nil), &match) || match.Route != walked {
+		t.Errorf("%s %s: probe %s does not dispatch to this route, so it cannot be checked", method, template, path)
+		return
+	}
 
 	anonymous := httptest.NewRequest(method, path, nil)
 	if rec, ok := serve(t, router, anonymous, method, template); ok && rec.Code != http.StatusUnauthorized {

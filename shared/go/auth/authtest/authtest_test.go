@@ -73,6 +73,91 @@ func TestAssertRoutesGuarded_DetectsUnguardedRoute(t *testing.T) {
 	}
 }
 
+func TestAssertRoutesGuarded_DetectsShadowedRoutes(t *testing.T) {
+	cases := []struct {
+		name     string
+		register func(api, router *mux.Router)
+		want     string
+	}{
+		{
+			name: "regex variable beside a plain variable",
+			register: func(api, router *mux.Router) {
+				api.HandleFunc("/items/{id}", noop).Methods(http.MethodGet)
+				router.HandleFunc("/api/v1/items/{n:[0-9]+}", noop).Methods(http.MethodGet)
+			},
+			want: "GET /api/v1/items/{n:[0-9]+}",
+		},
+		{
+			name: "prefix handler beside an exact path",
+			register: func(api, router *mux.Router) {
+				api.HandleFunc("/files", noop).Methods(http.MethodGet)
+				router.PathPrefix("/api/v1/files").HandlerFunc(noop).Methods(http.MethodGet)
+			},
+			want: "GET /api/v1/files",
+		},
+		{
+			name: "query matcher beside an unrestricted route",
+			register: func(api, router *mux.Router) {
+				api.HandleFunc("/q", noop).Methods(http.MethodGet)
+				router.HandleFunc("/api/v1/q", noop).Methods(http.MethodGet).Queries("public", "1")
+			},
+			want: "GET /api/v1/q",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e, fc := authtest.NewEnv(t), authtest.NewFakeChecker()
+			router := guardedRouter(e, fc)
+			l, _ := logtest.NewNullLogger()
+			api := router.PathPrefix("/api/v1").Subrouter()
+			api.Use(auth.Middleware(l, e.Validator, fc))
+			tc.register(api, router)
+
+			failures := run(t, router, e, fc)
+			if len(failures) == 0 {
+				t.Fatal("unguarded route not detected")
+			}
+			for _, f := range failures {
+				if !strings.Contains(f, tc.want) {
+					t.Errorf("failure does not name %q: %s", tc.want, f)
+				}
+			}
+		})
+	}
+}
+
+func TestAssertRoutesGuarded_ProbesPrefixSubpaths(t *testing.T) {
+	e, fc := authtest.NewEnv(t), authtest.NewFakeChecker()
+	l, _ := logtest.NewNullLogger()
+	router := mux.NewRouter()
+	api := router.PathPrefix("/api/v1").Subrouter()
+	api.Use(auth.Middleware(l, e.Validator, fc))
+	api.PathPrefix("/files").HandlerFunc(noop).Methods(http.MethodGet)
+
+	if failures := run(t, router, e, fc); len(failures) != 0 {
+		t.Errorf("guarded prefix route reported: %v", failures)
+	}
+	// Two foreign-context requests for the prefix and two for a subpath.
+	if n := len(fc.Calls()); n != 4 {
+		t.Errorf("checks = %d, want 4", n)
+	}
+}
+
+func TestAssertRoutesGuarded_PassesMethodsSplitBetweenSubrouters(t *testing.T) {
+	e, fc := authtest.NewEnv(t), authtest.NewFakeChecker()
+	l, _ := logtest.NewNullLogger()
+	router := mux.NewRouter()
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		api := router.PathPrefix("/api/v1").Subrouter()
+		api.Use(auth.Middleware(l, e.Validator, fc))
+		api.HandleFunc("/things/{id}", noop).Methods(method)
+	}
+
+	if failures := run(t, router, e, fc); len(failures) != 0 {
+		t.Errorf("failures = %v", failures)
+	}
+}
+
 func TestAssertRoutesGuarded_ReportsPanickingHandler(t *testing.T) {
 	e, fc := authtest.NewEnv(t), authtest.NewFakeChecker()
 	router := mux.NewRouter()
