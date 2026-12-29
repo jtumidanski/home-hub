@@ -6,7 +6,6 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
-	"github.com/jtumidanski/home-hub/services/account-service/internal/appcontext"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/config"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/household"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/householdpreference"
@@ -45,7 +44,6 @@ func main() {
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 	fan := retention.NewHTTPFanout(cfg.ServiceURLs, cfg.InternalToken, l)
 
 	// Kafka producer for cross-service events. Produce retries + logs;
@@ -65,17 +63,7 @@ func main() {
 				InternalToken: cfg.InternalToken,
 			})(l, router)
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			tenant.InitializeRoutes(db)(l, si, api)
-			household.InitializeRoutes(db)(l, si, api)
-			membership.InitializeRoutes(db)(l, si, api)
-			preference.InitializeRoutes(db)(l, si, api)
-			householdpreference.InitializeRoutes(db)(l, si, api)
-			invitation.InitializeRoutes(db)(l, si, api)
-			appcontext.InitializeRoutes(db)(l, si, api)
-			retention.InitializeRoutes(db, fan)(l, si, api)
+			mountAPI(router, l, authValidator, access.NewChecker(db), apiDeps{DB: db, Fan: fan})
 		}).
 		Run()
 }

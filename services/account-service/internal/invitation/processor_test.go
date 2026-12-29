@@ -237,7 +237,7 @@ func TestProcessorAccept(t *testing.T) {
 		name         string
 		email        string
 		acceptEmail  string
-		tenantID     func(invTenantID uuid.UUID) uuid.UUID
+		memberOf     func(invTenantID uuid.UUID) uuid.UUID // tenant of an existing membership; nil for none
 		timeOverride func()
 		timeRestore  func()
 		wantErr      error
@@ -247,28 +247,32 @@ func TestProcessorAccept(t *testing.T) {
 			name:        "accept creates membership",
 			email:       "accept@example.com",
 			acceptEmail: "accept@example.com",
-			tenantID:    func(id uuid.UUID) uuid.UUID { return id },
+			wantStatus:  "accepted",
+		},
+		{
+			name:        "member of the same tenant accepts",
+			email:       "same@example.com",
+			acceptEmail: "same@example.com",
+			memberOf:    func(id uuid.UUID) uuid.UUID { return id },
 			wantStatus:  "accepted",
 		},
 		{
 			name:        "email mismatch rejected",
 			email:       "mismatch@example.com",
 			acceptEmail: "wrong@example.com",
-			tenantID:    func(id uuid.UUID) uuid.UUID { return id },
 			wantErr:     ErrEmailMismatch,
 		},
 		{
 			name:        "cross-tenant rejected",
 			email:       "crosstenant@example.com",
 			acceptEmail: "crosstenant@example.com",
-			tenantID:    func(_ uuid.UUID) uuid.UUID { return uuid.New() },
+			memberOf:    func(_ uuid.UUID) uuid.UUID { return uuid.New() },
 			wantErr:     ErrCrossTenant,
 		},
 		{
 			name:        "expired invitation rejected",
 			email:       "expired@example.com",
 			acceptEmail: "expired@example.com",
-			tenantID:    func(id uuid.UUID) uuid.UUID { return id },
 			timeOverride: func() {
 				timeNow = func() time.Time { return time.Now().Add(8 * 24 * time.Hour) }
 			},
@@ -297,7 +301,12 @@ func TestProcessorAccept(t *testing.T) {
 			}
 
 			acceptorID := uuid.New()
-			result, err := proc.Accept(inv.Id(), acceptorID, tt.acceptEmail, tt.tenantID(tenantID))
+			if tt.memberOf != nil {
+				other := tt.memberOf(tenantID)
+				existing := createTestHousehold(t, db, other, "Existing Home")
+				createTestMembership(t, db, other, existing.Id(), acceptorID, "viewer")
+			}
+			result, err := proc.Accept(inv.Id(), acceptorID, tt.acceptEmail)
 			if tt.wantErr != nil {
 				if err != tt.wantErr {
 					t.Errorf("expected %v, got %v", tt.wantErr, err)

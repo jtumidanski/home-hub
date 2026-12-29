@@ -3,17 +3,20 @@ package appcontext
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/household"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/invitation"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/preference"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/tenant"
 	"github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 // Resolved holds the fully resolved application context for a user.
@@ -27,26 +30,32 @@ type Resolved struct {
 	PendingInvitationCount int64
 }
 
-// Resolve builds the current application context for the given user and tenant.
-// If tenantID is nil, the tenant is resolved from the user's first membership.
-// Context resolution bypasses tenant filtering since it is the bootstrapping query.
+// Resolve builds the current application context for the given user.
+// tenantHint is what the caller asked for and is unverified: it is used only if
+// the user belongs to it, otherwise the first membership's tenant is used.
 // userEmail is used to query pending invitation count (may be empty if unavailable).
-func Resolve(l logrus.FieldLogger, ctx context.Context, db *gorm.DB, tenantID, userID uuid.UUID, userEmail string) (*Resolved, error) {
-	// Bypass tenant filtering — this is the bootstrapping query that establishes
-	// which tenant the user belongs to.
-	ctx = database.WithoutTenantFilter(ctx)
-
-	if tenantID == uuid.Nil {
-		memProc := membership.NewProcessor(l, ctx, db)
-		memberships, err := memProc.ByUserProvider(userID)()
-		if err != nil {
-			return nil, err
-		}
-		if len(memberships) == 0 {
-			return nil, fmt.Errorf("no memberships found for user %s", userID)
-		}
-		tenantID = memberships[0].TenantID()
+func Resolve(l logrus.FieldLogger, ctx context.Context, db *gorm.DB, tenantHint, userID uuid.UUID, userEmail string) (*Resolved, error) {
+	held, err := access.NewChecker(db).Memberships(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
+	if len(held) == 0 {
+		return nil, fmt.Errorf("no memberships found for user %s", userID)
+	}
+	tenantID := held[0].TenantID
+	if slices.ContainsFunc(held, func(m access.Membership) bool { return m.TenantID == tenantHint }) {
+		tenantID = tenantHint
+	}
+	inTenant := slices.DeleteFunc(slices.Clone(held), func(m access.Membership) bool { return m.TenantID != tenantID })
+
+	// The response lists the user's memberships in every tenant.
+	memberships, err := membership.NewProcessor(l, database.WithoutTenantFilter(ctx), db).ByUserProvider(userID)()
+	if err != nil {
+		return nil, err
+	}
+
+	// The tenant is verified from here on.
+	ctx = tenantctx.WithContext(ctx, tenantctx.New(tenantID, uuid.Nil, userID))
 
 	// Get tenant
 	tenantProc := tenant.NewProcessor(l, ctx, db)
@@ -62,38 +71,27 @@ func Resolve(l logrus.FieldLogger, ctx context.Context, db *gorm.DB, tenantID, u
 		return nil, err
 	}
 
-	// Get memberships
-	memProc := membership.NewProcessor(l, ctx, db)
-	memberships, err := memProc.ByUserProvider(userID)()
-	if err != nil {
-		return nil, err
-	}
-
 	resolved := &Resolved{
 		Tenant:      t,
 		Preference:  pref,
 		Memberships: memberships,
 	}
 
-	// Resolve active household
-	if pref.ActiveHouseholdID() != nil {
-		hhProc := household.NewProcessor(l, ctx, db)
-		hh, err := hhProc.ByIDProvider(*pref.ActiveHouseholdID())()
-		if err == nil {
-			resolved.ActiveHousehold = &hh
-		}
+	// The saved household stands only while the user is still a member of it.
+	activeID := inTenant[0].HouseholdID
+	saved := pref.ActiveHouseholdID()
+	keepSaved := saved != nil && slices.ContainsFunc(inTenant, func(m access.Membership) bool { return m.HouseholdID == *saved })
+	if keepSaved {
+		activeID = *saved
 	}
-
-	// If no valid active household, try to find the first one
-	if resolved.ActiveHousehold == nil && len(memberships) > 0 {
-		hhProc := household.NewProcessor(l, ctx, db)
-		hh, err := hhProc.ByIDProvider(memberships[0].HouseholdID())()
-		if err == nil {
-			resolved.ActiveHousehold = &hh
-			// Persist the resolved household
-			if _, err := prefProc.SetActiveHousehold(pref.Id(), hh.Id()); err != nil {
-				return nil, err
-			}
+	hh, err := household.NewProcessor(l, ctx, db).ByIDProvider(activeID)()
+	if err != nil {
+		return nil, err
+	}
+	resolved.ActiveHousehold = &hh
+	if !keepSaved {
+		if _, err := prefProc.SetActiveHousehold(pref.Id(), hh.Id()); err != nil {
+			return nil, err
 		}
 	}
 

@@ -2,6 +2,7 @@ package preference
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -133,4 +134,58 @@ func TestProcessor(t *testing.T) {
 			t.Errorf("expected household %s, got %s", hhID, *updated.ActiveHouseholdID())
 		}
 	})
+}
+
+func TestFindOrCreatePerTenant(t *testing.T) {
+	db := setupTestDB(t)
+	l, _ := test.NewNullLogger()
+	p := NewProcessor(l, database.WithoutTenantFilter(context.Background()), db)
+	userID, tenantA, tenantB := uuid.New(), uuid.New(), uuid.New()
+
+	a, err := p.FindOrCreate(tenantA, userID)
+	if err != nil {
+		t.Fatalf("tenant A: %v", err)
+	}
+	b, err := p.FindOrCreate(tenantB, userID)
+	if err != nil {
+		t.Fatalf("tenant B: %v", err)
+	}
+	if a.Id() == b.Id() || b.TenantID() != tenantB {
+		t.Fatalf("expected a second preference for tenant B, got %s in tenant %s", b.Id(), b.TenantID())
+	}
+	for tenantID, want := range map[uuid.UUID]uuid.UUID{tenantA: a.Id(), tenantB: b.Id()} {
+		got, err := p.FindOrCreate(tenantID, userID)
+		if err != nil {
+			t.Fatalf("lookup: %v", err)
+		}
+		if got.Id() != want {
+			t.Errorf("tenant %s: preference %s, want %s", tenantID, got.Id(), want)
+		}
+	}
+}
+
+func TestFindOrCreateReturnsLookupError(t *testing.T) {
+	db := setupTestDB(t)
+	l, _ := test.NewNullLogger()
+	boom := errors.New("forced lookup failure")
+	if err := db.Callback().Query().Before("gorm:query").Register("test:fail", func(tx *gorm.DB) {
+		_ = tx.AddError(boom)
+	}); err != nil {
+		t.Fatalf("register callback: %v", err)
+	}
+
+	_, err := NewProcessor(l, context.Background(), db).FindOrCreate(uuid.New(), uuid.New())
+	if !errors.Is(err, boom) {
+		t.Fatalf("expected the lookup error, got %v", err)
+	}
+	if err := db.Callback().Query().Remove("test:fail"); err != nil {
+		t.Fatalf("remove callback: %v", err)
+	}
+	var count int64
+	if err := db.Table("preferences").Count(&count).Error; err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if count != 0 {
+		t.Errorf("expected no preference to be created, got %d", count)
+	}
 }

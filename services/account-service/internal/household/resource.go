@@ -10,6 +10,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
@@ -17,14 +18,23 @@ import (
 func InitializeRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 		rh := server.RegisterHandler(l)(si)
-		rihCreate := server.RegisterInputHandler[CreateRequest](l)(si)
 		rihUpdate := server.RegisterInputHandler[UpdateRequest](l)(si)
 
 		api.HandleFunc("/households", rh("ListHouseholds", listHandler(db))).Methods(http.MethodGet)
-		api.HandleFunc("/households", rihCreate("CreateHousehold", createHandler(db))).Methods(http.MethodPost)
 		api.HandleFunc("/households/{id}", rh("GetHousehold", getHandler(db))).Methods(http.MethodGet)
 		api.HandleFunc("/households/{id}", rihUpdate("UpdateHousehold", updateHandler(db))).Methods(http.MethodPatch)
 		api.HandleFunc("/households/{id}/members", rh("ListHouseholdMembers", listMembersHandler(db))).Methods(http.MethodGet)
+	}
+}
+
+// InitializeIdentityRoutes registers the routes served without a tenant
+// context. Creating a household authorizes against the tenant header itself,
+// because during onboarding there is no membership yet.
+func InitializeIdentityRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+		rihCreate := server.RegisterInputHandler[CreateRequest](l)(si)
+
+		api.HandleFunc("/households", rihCreate("CreateHousehold", createHandler(db))).Methods(http.MethodPost)
 	}
 }
 
@@ -54,8 +64,14 @@ func createHandler(db *gorm.DB) server.InputHandler[CreateRequest] {
 		return func(w http.ResponseWriter, r *http.Request) {
 			t := tenantctx.MustFromContext(r.Context())
 			proc := NewProcessor(d.Logger(), r.Context(), db)
-			m, err := proc.CreateWithOwner(t.Id(), t.UserId(), input.Name, input.Timezone, input.Units)
+			tenantID := sharedauth.RequestedContext(r).TenantID
+			m, err := proc.CreateAuthorized(tenantID, t.UserId(), input.Name, input.Timezone, input.Units)
 			if err != nil {
+				if errors.Is(err, ErrNotAuthorized) {
+					d.Logger().WithError(err).Warn("Household creation refused")
+					server.WriteError(w, http.StatusForbidden, "Forbidden", err.Error())
+					return
+				}
 				if errors.Is(err, ErrNameRequired) || errors.Is(err, ErrTimezoneRequired) || errors.Is(err, ErrUnitsRequired) {
 					d.Logger().WithError(err).Error("Validation failed")
 					server.WriteError(w, http.StatusBadRequest, "Validation Failed", err.Error())

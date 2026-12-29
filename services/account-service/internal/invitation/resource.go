@@ -21,9 +21,19 @@ func InitializeRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerI
 		rihCreate := server.RegisterInputHandler[CreateRequest](l)(si)
 
 		api.HandleFunc("/invitations", rh("ListInvitations", listHandler(db))).Methods(http.MethodGet)
-		api.HandleFunc("/invitations/mine", rh("ListMyInvitations", listMineHandler(db))).Methods(http.MethodGet)
 		api.HandleFunc("/invitations", rihCreate("CreateInvitation", createHandler(db))).Methods(http.MethodPost)
 		api.HandleFunc("/invitations/{id}", rh("RevokeInvitation", revokeHandler(db))).Methods(http.MethodDelete)
+	}
+}
+
+// InitializeIdentityRoutes registers the invitee's routes. They are matched on
+// the user's email and run without a tenant context, since an invitee may not
+// belong to any tenant yet.
+func InitializeIdentityRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+		rh := server.RegisterHandler(l)(si)
+
+		api.HandleFunc("/invitations/mine", rh("ListMyInvitations", listMineHandler(db))).Methods(http.MethodGet)
 		api.HandleFunc("/invitations/{id}/accept", rh("AcceptInvitation", acceptHandler(db))).Methods(http.MethodPost)
 		api.HandleFunc("/invitations/{id}/decline", rh("DeclineInvitation", declineHandler(db))).Methods(http.MethodPost)
 	}
@@ -175,7 +185,7 @@ func acceptHandler(db *gorm.DB) server.GetHandler {
 
 				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				m, err := proc.Accept(id, t.UserId(), claims.Email, t.Id())
+				m, err := proc.Accept(id, t.UserId(), claims.Email)
 				if err != nil {
 					if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, ErrNotPending) {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "")

@@ -20,3 +20,11 @@ func getByID(id uuid.UUID) database.EntityProvider[Entity] {
 		return db.Where("id = ?", id)
 	})
 }
+
+// getByTenantAndUser names the tenant explicitly: rows are unique per tenant and
+// user, and callers may run with tenant filtering off.
+func getByTenantAndUser(tenantID, userID uuid.UUID) database.EntityProvider[Entity] {
+	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
+		return db.Where("tenant_id = ? AND user_id = ?", tenantID, userID)
+	})
+}

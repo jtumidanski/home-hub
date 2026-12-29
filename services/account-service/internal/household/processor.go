@@ -2,14 +2,22 @@ package household
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
+	"github.com/jtumidanski/home-hub/services/account-service/internal/tenant"
 	"github.com/jtumidanski/home-hub/shared/go/model"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
+
+// ErrNotAuthorized is returned when the user may not create a household in the
+// tenant.
+var ErrNotAuthorized = errors.New("user may not create a household in this tenant")
 
 type Processor struct {
 	l   logrus.FieldLogger
@@ -37,20 +45,63 @@ func (p *Processor) Create(tenantID uuid.UUID, name, timezone, units string) (Mo
 	return Make(e)
 }
 
-func (p *Processor) CreateWithOwner(tenantID, userID uuid.UUID, name, timezone, units string) (Model, error) {
-	m, err := p.Create(tenantID, name, timezone, units)
+// CreateAuthorized creates a household owned by userID. The user must own a
+// household in the tenant, or be the creator of a tenant that has none yet. The
+// tenant row is locked so that concurrent calls decide one after another, and
+// the household and its owner membership are written together.
+func (p *Processor) CreateAuthorized(tenantID, userID uuid.UUID, name, timezone, units string) (Model, error) {
+	if tenantID == uuid.Nil {
+		return Model{}, ErrNotAuthorized
+	}
+	ctx := tenantctx.WithContext(p.ctx, tenantctx.New(tenantID, uuid.Nil, userID))
+
+	var created Model
+	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		ten, err := tenant.NewProcessor(p.l, ctx, tx).LockByID(tenantID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrNotAuthorized
+		}
+		if err != nil {
+			return err
+		}
+
+		txProc := NewProcessor(p.l, ctx, tx)
+		if err := txProc.authorizeCreate(ten, userID); err != nil {
+			return err
+		}
+		if created, err = txProc.Create(tenantID, name, timezone, units); err != nil {
+			return err
+		}
+		_, err = membership.NewProcessor(p.l, ctx, tx).Create(tenantID, created.Id(), userID, access.RoleOwner)
+		return err
+	})
 	if err != nil {
 		return Model{}, err
 	}
+	return created, nil
+}
 
-	memProc := membership.NewProcessor(p.l, p.ctx, p.db)
-	_, err = memProc.Create(tenantID, m.Id(), userID, "owner")
+func (p *Processor) authorizeCreate(ten tenant.Model, userID uuid.UUID) error {
+	memberships, err := access.NewChecker(p.db).Memberships(p.ctx, userID)
 	if err != nil {
-		p.l.WithError(err).Error("Failed to create owner membership for household")
-		return Model{}, err
+		return err
 	}
-
-	return m, nil
+	for _, m := range memberships {
+		if m.TenantID == ten.Id() && m.Role == access.RoleOwner {
+			return nil
+		}
+	}
+	if !ten.CreatedByUser(userID) {
+		return ErrNotAuthorized
+	}
+	households, err := p.AllProvider()()
+	if err != nil {
+		return err
+	}
+	if len(households) > 0 {
+		return ErrNotAuthorized
+	}
+	return nil
 }
 
 func (p *Processor) MembersByHousehold(householdID uuid.UUID) ([]MemberView, error) {

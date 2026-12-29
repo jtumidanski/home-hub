@@ -13,7 +13,9 @@ import (
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
-func InitializeRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+// InitializeIdentityRoutes registers context resolution, which is how a client
+// learns its tenant and so cannot require one.
+func InitializeIdentityRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 		rh := server.RegisterHandler(l)(si)
 		api.HandleFunc("/contexts/current", rh("GetContext", getHandler(db))).Methods(http.MethodGet)
@@ -28,7 +30,8 @@ func getHandler(db *gorm.DB) server.GetHandler {
 			if claims, ok := sharedauth.ClaimsFromContext(r.Context()); ok {
 				userEmail = claims.Email
 			}
-			resolved, err := Resolve(d.Logger(), r.Context(), db, t.Id(), t.UserId(), userEmail)
+			hint := sharedauth.RequestedContext(r).TenantID
+			resolved, err := Resolve(d.Logger(), r.Context(), db, hint, t.UserId(), userEmail)
 			if err != nil {
 				d.Logger().WithError(err).Error("Context resolution failed")
 				server.WriteError(w, http.StatusInternalServerError, "Context Resolution Failed", err.Error())

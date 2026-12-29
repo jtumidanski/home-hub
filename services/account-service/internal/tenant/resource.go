@@ -17,9 +17,18 @@ import (
 func InitializeRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
 		rh := server.RegisterHandler(l)(si)
-		rih := server.RegisterInputHandler[CreateRequest](l)(si)
 
 		api.HandleFunc("/tenants", rh("ListTenants", listHandler(db))).Methods(http.MethodGet)
+	}
+}
+
+// InitializeIdentityRoutes registers the routes served without a tenant
+// context: a user creates a tenant before belonging to one.
+func InitializeIdentityRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+	return func(l logrus.FieldLogger, si jsonapi.ServerInformation, api *mux.Router) {
+		rh := server.RegisterHandler(l)(si)
+		rih := server.RegisterInputHandler[CreateRequest](l)(si)
+
 		api.HandleFunc("/tenants", rih("CreateTenant", createHandler(db))).Methods(http.MethodPost)
 		api.HandleFunc("/tenants/{id}", rh("GetTenant", getHandler(db))).Methods(http.MethodGet)
 	}
@@ -51,7 +60,7 @@ func createHandler(db *gorm.DB) server.InputHandler[CreateRequest] {
 	return func(d *server.HandlerDependency, c *server.HandlerContext, input CreateRequest) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			proc := NewProcessor(d.Logger(), r.Context(), db)
-			m, err := proc.Create(input.Name)
+			m, err := proc.Create(input.Name, tenantctx.MustFromContext(r.Context()).UserId())
 			if err != nil {
 				if errors.Is(err, ErrNameRequired) {
 					d.Logger().WithError(err).Error("Validation failed")
@@ -78,10 +87,15 @@ func getHandler(db *gorm.DB) server.GetHandler {
 		return server.ParseID("id", func(id uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				m, err := proc.ByIDProvider(id)()
+				m, err := proc.ByIDForUser(id, tenantctx.MustFromContext(r.Context()).UserId())
 				if err != nil {
-					d.Logger().WithError(err).Error("Tenant not found")
-					server.WriteError(w, http.StatusNotFound, "Not Found", "")
+					if errors.Is(err, gorm.ErrRecordNotFound) {
+						d.Logger().WithError(err).Error("Tenant not found")
+						server.WriteError(w, http.StatusNotFound, "Not Found", "")
+						return
+					}
+					d.Logger().WithError(err).Error("Failed to get tenant")
+					server.WriteError(w, http.StatusInternalServerError, "Error", "")
 					return
 				}
 				rest, err := Transform(m)

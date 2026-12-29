@@ -2,6 +2,7 @@ package preference
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
@@ -29,9 +30,12 @@ func (p *Processor) ByUserProvider(userID uuid.UUID) model.Provider[Model] {
 }
 
 func (p *Processor) FindOrCreate(tenantID, userID uuid.UUID) (Model, error) {
-	m, err := p.ByUserProvider(userID)()
+	m, err := model.Map(Make)(getByTenantAndUser(tenantID, userID)(p.db.WithContext(p.ctx)))()
 	if err == nil {
 		return m, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return Model{}, err
 	}
 
 	e, err := create(p.db.WithContext(p.ctx), tenantID, userID)

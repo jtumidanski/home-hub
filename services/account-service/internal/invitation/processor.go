@@ -3,6 +3,7 @@ package invitation
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/household"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/preference"
@@ -104,7 +106,7 @@ func (p *Processor) Revoke(id uuid.UUID, revokerID uuid.UUID) error {
 }
 
 // Accept accepts a pending invitation: creates membership, handles tenant assignment, creates preference.
-func (p *Processor) Accept(id, userID uuid.UUID, userEmail string, userTenantID uuid.UUID) (Model, error) {
+func (p *Processor) Accept(id, userID uuid.UUID, userEmail string) (Model, error) {
 	ctx := database.WithoutTenantFilter(p.ctx)
 	db := p.db.WithContext(ctx)
 
@@ -122,8 +124,14 @@ func (p *Processor) Accept(id, userID uuid.UUID, userEmail string, userTenantID 
 		return Model{}, ErrEmailMismatch
 	}
 
-	// Cross-tenant check: if user already has a tenant, it must match the invitation's tenant
-	if userTenantID != uuid.Nil && userTenantID != inv.TenantID() {
+	// Cross-tenant check: a user who already belongs somewhere must belong to
+	// the invitation's tenant.
+	existing, err := access.NewChecker(p.db).Memberships(ctx, userID)
+	if err != nil {
+		return Model{}, err
+	}
+	inTenant := func(m access.Membership) bool { return m.TenantID == inv.TenantID() }
+	if len(existing) > 0 && !slices.ContainsFunc(existing, inTenant) {
 		return Model{}, ErrCrossTenant
 	}
 

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
+	"github.com/jtumidanski/home-hub/services/account-service/internal/tenant"
 	"github.com/jtumidanski/home-hub/shared/go/database"
 )
 
@@ -23,6 +24,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	database.RegisterTenantCallbacks(l, db)
 	_ = db.AutoMigrate(&Entity{})
 	_ = db.AutoMigrate(&membership.Entity{})
+	_ = db.AutoMigrate(&tenant.Entity{})
 	return db
 }
 
@@ -194,42 +196,6 @@ func TestProcessor(t *testing.T) {
 				}
 				if updated.HasLocation() {
 					t.Error("expected household to not have location after clearing")
-				}
-			})
-		}
-	})
-
-	t.Run("CreateWithOwner", func(t *testing.T) {
-		tests := []struct {
-			name     string
-			hhName   string
-			wantRole string
-		}{
-			{"creates household with owner membership", "My House", "owner"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				db := setupTestDB(t)
-				l, _ := test.NewNullLogger()
-				p := NewProcessor(l, context.Background(), db)
-
-				tenantID := uuid.New()
-				userID := uuid.New()
-				m, err := p.CreateWithOwner(tenantID, userID, tt.hhName, "UTC", "metric")
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				if m.Name() != tt.hhName {
-					t.Errorf("expected name %s, got %s", tt.hhName, m.Name())
-				}
-
-				memProc := membership.NewProcessor(l, context.Background(), db)
-				mem, err := memProc.ByHouseholdAndUserProvider(m.Id(), userID)()
-				if err != nil {
-					t.Fatalf("expected owner membership, got error: %v", err)
-				}
-				if mem.Role() != tt.wantRole {
-					t.Errorf("expected role %s, got %s", tt.wantRole, mem.Role())
 				}
 			})
 		}

@@ -10,10 +10,11 @@ import (
 var ErrNameRequired = errors.New("tenant name is required")
 
 type Builder struct {
-	id        uuid.UUID
-	name      string
-	createdAt time.Time
-	updatedAt time.Time
+	id              uuid.UUID
+	name            string
+	createdByUserID *uuid.UUID
+	createdAt       time.Time
+	updatedAt       time.Time
 }
 
 func NewBuilder() *Builder {
@@ -27,6 +28,11 @@ func (b *Builder) SetId(id uuid.UUID) *Builder {
 
 func (b *Builder) SetName(name string) *Builder {
 	b.name = name
+	return b
+}
+
+func (b *Builder) SetCreatedByUserID(userID *uuid.UUID) *Builder {
+	b.createdByUserID = userID
 	return b
 }
 
@@ -45,9 +51,10 @@ func (b *Builder) Build() (Model, error) {
 		return Model{}, ErrNameRequired
 	}
 	return Model{
-		id:        b.id,
-		name:      b.name,
-		createdAt: b.createdAt,
-		updatedAt: b.updatedAt,
+		id:              b.id,
+		name:            b.name,
+		createdByUserID: b.createdByUserID,
+		createdAt:       b.createdAt,
+		updatedAt:       b.updatedAt,
 	}, nil
 }

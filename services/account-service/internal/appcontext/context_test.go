@@ -49,13 +49,13 @@ func TestResolve(t *testing.T) {
 				l, _ := test.NewNullLogger()
 				ctx := context.Background()
 				tenantProc := tenant.NewProcessor(l, ctx, db)
-				ten, err := tenantProc.Create("Test Tenant")
+				userID := uuid.New()
+				ten, err := tenantProc.Create("Test Tenant", userID)
 				if err != nil {
 					t.Fatalf("failed to create tenant: %v", err)
 				}
-				userID := uuid.New()
 				hhProc := household.NewProcessor(l, ctx, db)
-				if _, err := hhProc.CreateWithOwner(ten.Id(), userID, "Test Home", "UTC", "metric"); err != nil {
+				if _, err := hhProc.CreateAuthorized(ten.Id(), userID, "Test Home", "UTC", "metric"); err != nil {
 					t.Fatalf("failed to create household: %v", err)
 				}
 				return ten.Id(), userID
@@ -71,16 +71,13 @@ func TestResolve(t *testing.T) {
 				l, _ := test.NewNullLogger()
 				ctx := context.Background()
 				tenantProc := tenant.NewProcessor(l, ctx, db)
-				ten, err := tenantProc.Create("Empty Tenant")
+				ten, err := tenantProc.Create("Empty Tenant", uuid.New())
 				if err != nil {
 					t.Fatalf("failed to create tenant: %v", err)
 				}
 				return ten.Id(), uuid.New()
 			},
-			wantActiveHH:        false,
-			wantRole:            "",
-			wantCanCreate:       false,
-			wantMembershipCount: 0,
+			wantErr: true,
 		},
 		{
 			name: "resolves first household when no active set",
@@ -88,13 +85,13 @@ func TestResolve(t *testing.T) {
 				l, _ := test.NewNullLogger()
 				ctx := context.Background()
 				tenantProc := tenant.NewProcessor(l, ctx, db)
-				ten, err := tenantProc.Create("Resolve Tenant")
+				userID := uuid.New()
+				ten, err := tenantProc.Create("Resolve Tenant", userID)
 				if err != nil {
 					t.Fatalf("failed to create tenant: %v", err)
 				}
-				userID := uuid.New()
 				hhProc := household.NewProcessor(l, ctx, db)
-				if _, err := hhProc.CreateWithOwner(ten.Id(), userID, "First Home", "UTC", "metric"); err != nil {
+				if _, err := hhProc.CreateAuthorized(ten.Id(), userID, "First Home", "UTC", "metric"); err != nil {
 					t.Fatalf("failed to create household: %v", err)
 				}
 				return ten.Id(), userID

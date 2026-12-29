@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/jtumidanski/home-hub/services/account-service/internal/membership"
+	"github.com/jtumidanski/home-hub/services/account-service/internal/tenant"
 	"github.com/jtumidanski/home-hub/shared/go/database"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
@@ -29,10 +30,12 @@ func setupHandlerTest(t *testing.T) (*mux.Router, *gorm.DB, uuid.UUID, uuid.UUID
 	database.RegisterTenantCallbacks(l, db)
 	_ = db.AutoMigrate(&Entity{})
 	_ = db.AutoMigrate(&membership.Entity{})
+	_ = db.AutoMigrate(&tenant.Entity{})
 
 	router := mux.NewRouter()
 	si := server.GetServerInformation()
 	InitializeRoutes(db)(l, si, router)
+	InitializeIdentityRoutes(db)(l, si, router)
 
 	tenantID := uuid.New()
 	userID := uuid.New()
@@ -46,13 +49,15 @@ func withTenant(r *http.Request, tenantID, userID uuid.UUID) *http.Request {
 
 func TestHandlers(t *testing.T) {
 	t.Run("POST /households", func(t *testing.T) {
-		router, _, tenantID, userID := setupHandlerTest(t)
+		router, db, _, userID := setupHandlerTest(t)
+		tenantID := createTenant(t, db, userID)
 
 		id := uuid.New()
 		body := `{"data":{"type":"households","id":"` + id.String() + `","attributes":{"name":"My Home","timezone":"UTC","units":"metric"}}}`
 		req := httptest.NewRequest(http.MethodPost, "/households", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/vnd.api+json")
-		req = withTenant(req, tenantID, userID)
+		req.Header.Set("X-Tenant-ID", tenantID.String())
+		req = withTenant(req, uuid.Nil, userID)
 		w := httptest.NewRecorder()
 
 		router.ServeHTTP(w, req)

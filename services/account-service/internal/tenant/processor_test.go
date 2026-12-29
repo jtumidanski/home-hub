@@ -40,7 +40,7 @@ func TestProcessor(t *testing.T) {
 				l, _ := test.NewNullLogger()
 				p := NewProcessor(l, context.Background(), db)
 
-				m, err := p.Create(tt.input)
+				m, err := p.Create(tt.input, uuid.New())
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
@@ -63,7 +63,7 @@ func TestProcessor(t *testing.T) {
 			{
 				name: "existing tenant",
 				setup: func(p *Processor) uuid.UUID {
-					m, _ := p.Create("Lookup Tenant")
+					m, _ := p.Create("Lookup Tenant", uuid.New())
 					return m.Id()
 				},
 			},
