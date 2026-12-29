@@ -62,7 +62,7 @@ func main() {
 			})(l, router)
 
 			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.Middleware(l, authValidator))
+			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
 
 			tenant.InitializeRoutes(db)(l, si, api)
 			household.InitializeRoutes(db)(l, si, api)

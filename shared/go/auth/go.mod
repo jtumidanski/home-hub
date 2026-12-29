@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
+	github.com/gorilla/mux v1.8.1
 	github.com/jtumidanski/home-hub/shared/go/logging v0.0.0
 	github.com/jtumidanski/home-hub/shared/go/tenant v0.0.0
 	github.com/sirupsen/logrus v1.10.2

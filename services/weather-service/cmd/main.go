@@ -60,7 +60,7 @@ func main() {
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
 			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.Middleware(l, authValidator))
+			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
 
 			forecast.InitializeRoutes(db, client, cfg.CacheTTL, makeResolver)(l, si, api)
 			geocoding.InitializeRoutes(client)(l, si, api)

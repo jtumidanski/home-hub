@@ -91,7 +91,7 @@ func main() {
 
 			// Protected routes (JWT required)
 			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.Middleware(l, authValidator))
+			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
 
 			connection.InitializeRoutes(db, gcClient, enc, cfg, syncTrigger, cascadeDelete)(l, si, api)
 			source.InitializeRoutes(db, ownerCheck)(l, si, api)

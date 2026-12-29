@@ -72,7 +72,7 @@ func main() {
 			}
 
 			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.Middleware(l, authValidator))
+			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
 
 			recipe.InitializeRoutes(db)(l, si, api)
 			ingredient.InitializeRoutes(db, catClient)(l, si, api)

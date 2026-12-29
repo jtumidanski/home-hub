@@ -24,6 +24,21 @@ type Claims struct {
 	Email       string    `json:"email"`
 	TenantID    uuid.UUID `json:"tenant_id"`
 	HouseholdID uuid.UUID `json:"household_id"`
+	TokenUse    string    `json:"token_use,omitempty"` // "agent" or absent
+	APIKeyID    uuid.UUID `json:"api_key_id"`          // uuid.Nil on browser tokens
+	AccessLevel string    `json:"access_level,omitempty"`
+}
+
+// Values of the agent-token claims.
+const (
+	TokenUseAgent   = "agent"
+	AccessRead      = "read"
+	AccessReadWrite = "read_write"
+)
+
+// IsAgent reports whether the claims belong to an agent token.
+func (c *Claims) IsAgent() bool {
+	return c.TokenUse == TokenUseAgent
 }
 
 // Validator validates JWTs against a JWKS endpoint.
@@ -77,7 +92,7 @@ func (v *Validator) keyFunc(token *jwt.Token) (interface{}, error) {
 
 	key, err := v.getKey(kid)
 	if err != nil {
-		return nil, err
+		return nil, &keyResolutionError{err: err}
 	}
 	return key, nil
 }
@@ -107,9 +122,10 @@ func (v *Validator) refreshKeys() error {
 	return FetchJWKS(v.jwksURL, v.keySet)
 }
 
-// Middleware returns HTTP middleware that validates JWT from cookies
-// and injects tenant context.
-func Middleware(l *logrus.Logger, v *Validator) func(http.Handler) http.Handler {
+// LegacyMiddleware returns HTTP middleware that validates JWT from cookies
+// and injects tenant context. It does not check membership; new code uses
+// Middleware.
+func LegacyMiddleware(l *logrus.Logger, v *Validator) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie("access_token")

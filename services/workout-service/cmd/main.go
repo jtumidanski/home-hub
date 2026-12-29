@@ -57,7 +57,7 @@ func main() {
 			}
 
 			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.Middleware(l, authValidator))
+			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
 
 			// Order matters: more specific routes before generic
 			// /workouts/weeks/{weekStart}/... routes.
