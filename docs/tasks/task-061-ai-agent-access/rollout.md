@@ -51,13 +51,17 @@ tools/routing_test.sh
 
 ### Record the current images
 
-A merge to `main` publishes new images only for the services whose paths changed, so there may be no image tagged with the previous commit. Record the digest each pod is running **before the merge** and keep the file for rollback.
+A merge to `main` publishes new images only for the services whose paths changed, so there may be no image tagged with the previous commit. Record the digest each pod is running **before the merge** and keep the file for rollback. Run the command once, before the merge: a second run would overwrite the file, after the merge with images you cannot roll back to. It refuses to write if the file already exists. If the checks below fail and the merge has not happened, delete the file and run it again.
 
 ```sh
-kubectl -n home-hub get pods \
-  -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.name}{" "}{.imageID}{"\n"}{end}{end}' \
-  | sed 's#docker-pullable://##' | grep -E '^([a-z]+-service|frontend) ' | sort -u \
-  > "$HOME/home-hub-images-before.txt"
+if [ -e "$HOME/home-hub-images-before.txt" ]; then
+  echo "refusing to overwrite $HOME/home-hub-images-before.txt" >&2
+else
+  kubectl -n home-hub get pods \
+    -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.name}{" "}{.imageID}{"\n"}{end}{end}' \
+    | sed 's#docker-pullable://##' | grep -E '^([a-z]+-service|frontend) ' | sort -u \
+    > "$HOME/home-hub-images-before.txt"
+fi
 cat "$HOME/home-hub-images-before.txt"
 ```
 

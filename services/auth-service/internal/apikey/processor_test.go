@@ -23,6 +23,7 @@ import (
 	"github.com/jtumidanski/home-hub/services/auth-service/internal/user"
 	"github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/auth/authtest"
+	"github.com/jtumidanski/home-hub/shared/go/database"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -38,6 +39,8 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	// Every connection to :memory: is its own database.
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = sqlDB.Close() })
+	l, _ := test.NewNullLogger()
+	database.RegisterTenantCallbacks(l, db)
 	for _, m := range []func(*gorm.DB) error{user.Migration, Migration} {
 		if err := m(db); err != nil {
 			t.Fatalf("migration failed: %v", err)

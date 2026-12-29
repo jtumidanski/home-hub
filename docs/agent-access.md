@@ -5,7 +5,7 @@ An AI agent such as Claude Code can work with your household's recipes, ingredie
 ## Create a key
 
 1. Open **Settings** and find **API keys**.
-2. Choose **Create key**.
+2. Choose **Create API key**.
 3. Fill in the form:
    - **Name**: something that tells you where the key is used, such as "Claude Code on my laptop". At most 100 characters.
    - **Household**: the one household the agent works in. A key cannot switch households.

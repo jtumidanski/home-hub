@@ -40,28 +40,36 @@ func writeCases() []writeCase {
 
 	updateRecipe := func(name string, args map[string]any, attrs string) writeCase {
 		args["recipe_id"] = id1
-		return writeCase{name, "update_recipe", args, "recipe", http.MethodPatch, "/api/v1/recipes/" + id1,
-			patch("recipes", attrs), 200, recipe, recipeOut}
+		return writeCase{
+			name, "update_recipe", args, "recipe", http.MethodPatch, "/api/v1/recipes/" + id1,
+			patch("recipes", attrs), 200, recipe, recipeOut,
+		}
 	}
 	updateIngredient := func(name string, args map[string]any, attrs string) writeCase {
 		args["ingredient_id"] = id1
-		return writeCase{name, "update_ingredient", args, "recipe", http.MethodPatch, "/api/v1/ingredients/" + id1,
-			patch("ingredients", attrs), 200, ingredient, ingredientOut}
+		return writeCase{
+			name, "update_ingredient", args, "recipe", http.MethodPatch, "/api/v1/ingredients/" + id1,
+			patch("ingredients", attrs), 200, ingredient, ingredientOut,
+		}
 	}
 	updateCategory := func(name string, args map[string]any, attrs string) writeCase {
 		args["category_id"] = id1
-		return writeCase{name, "update_category", args, "category", http.MethodPatch, "/api/v1/categories/" + id1,
-			patch("categories", attrs), 200, category, categoryOut}
+		return writeCase{
+			name, "update_category", args, "category", http.MethodPatch, "/api/v1/categories/" + id1,
+			patch("categories", attrs), 200, category, categoryOut,
+		}
 	}
 
 	return []writeCase{
 		{
-			"create_recipe minimal", "create_recipe", map[string]any{"title": "Soup", "source": "Boil @water{}."},
+			"create_recipe minimal", "create_recipe",
+			map[string]any{"title": "Soup", "source": "Boil @water{}."},
 			"recipe", http.MethodPost, "/api/v1/recipes",
 			post("recipes", `{"title":"Soup","source":"Boil @water{}."}`), 201, recipe, recipeOut,
 		},
 		{
-			"create_recipe full", "create_recipe", map[string]any{
+			"create_recipe full", "create_recipe",
+			map[string]any{
 				"title": "Soup", "source": "Boil @water{}.", "description": "d", "servings": 4,
 				"prep_time_minutes": 5, "cook_time_minutes": 10, "source_url": "https://example.test/r",
 				"tags": []string{"a", "b"},
@@ -94,8 +102,10 @@ func writeCases() []writeCase {
 			map[string]any{"tags": []string{" Soup ", "soup", "", "A", "a", "  "}}, `{"tags":["soup","a"]}`),
 		{
 			"create_recipe normalized tags", "create_recipe",
-			map[string]any{"title": "Soup", "source": "s", "tags": []string{"B", " b", " "},
-				"planner_config": map[string]any{"classification": " ", "min_gap_days": 2}},
+			map[string]any{
+				"title": "Soup", "source": "s", "tags": []string{"B", " b", " "},
+				"planner_config": map[string]any{"classification": " ", "min_gap_days": 2},
+			},
 			"recipe", http.MethodPost, "/api/v1/recipes",
 			post("recipes", `{"title":"Soup","source":"s","tags":["b"],"plannerConfig":{"minGapDays":2}}`), 201, recipe, recipeOut,
 		},
@@ -108,11 +118,13 @@ func writeCases() []writeCase {
 		updateRecipe("update_recipe clear tags", map[string]any{"tags": []string{}}, `{"tags":[]}`),
 		updateRecipe("update_recipe null tags", map[string]any{"title": "New", "tags": nil, "planner_config": map[string]any{}}, `{"title":"New"}`),
 		{
-			"delete_recipe", "delete_recipe", map[string]any{"recipe_id": strings.ToUpper(id1)},
+			"delete_recipe", "delete_recipe",
+			map[string]any{"recipe_id": strings.ToUpper(id1)},
 			"recipe", http.MethodDelete, "/api/v1/recipes/" + id1, "", 204, "", deleted,
 		},
 		{
-			"restore_recipe", "restore_recipe", map[string]any{"recipe_id": id1},
+			"restore_recipe", "restore_recipe",
+			map[string]any{"recipe_id": id1},
 			"recipe", http.MethodPost, "/api/v1/recipes/restorations",
 			post("recipe-restorations", `{"recipeId":"`+id1+`"}`), 201, recipe, recipeOut,
 		},
@@ -124,13 +136,15 @@ func writeCases() []writeCase {
 			single("recipe-ingredients", `{"rawName":"egg"}`), singleOut(`"rawName":"egg"`),
 		},
 		{
-			"renormalize_recipe", "renormalize_recipe", map[string]any{"recipe_id": id1},
+			"renormalize_recipe", "renormalize_recipe",
+			map[string]any{"recipe_id": id1},
 			"recipe", http.MethodPost, "/api/v1/recipes/" + id1 + "/renormalize",
 			`{"data":{"type":"recipe-renormalize"}}`, 200,
 			unpaged("recipe-ingredients", `{"rawName":"egg"}`), unpagedOut(`"rawName":"egg"`),
 		},
 		{
-			"create_ingredient minimal", "create_ingredient", map[string]any{"name": "egg"},
+			"create_ingredient minimal", "create_ingredient",
+			map[string]any{"name": "egg"},
 			"recipe", http.MethodPost, "/api/v1/ingredients",
 			post("ingredients", `{"name":"egg"}`), 201, ingredient, ingredientOut,
 		},
@@ -155,16 +169,19 @@ func writeCases() []writeCase {
 			204, "", `{"requested":3}`,
 		},
 		{
-			"add_ingredient_alias", "add_ingredient_alias", map[string]any{"ingredient_id": id1, "name": "hen egg"},
+			"add_ingredient_alias", "add_ingredient_alias",
+			map[string]any{"ingredient_id": id1, "name": "hen egg"},
 			"recipe", http.MethodPost, "/api/v1/ingredients/" + id1 + "/aliases",
 			post("ingredient-aliases", `{"name":"hen egg"}`), 201, ingredient, ingredientOut,
 		},
 		{
-			"remove_ingredient_alias", "remove_ingredient_alias", map[string]any{"ingredient_id": id2, "alias_id": id1},
+			"remove_ingredient_alias", "remove_ingredient_alias",
+			map[string]any{"ingredient_id": id2, "alias_id": id1},
 			"recipe", http.MethodDelete, "/api/v1/ingredients/" + id2 + "/aliases/" + id1, "", 204, "", deleted,
 		},
 		{
-			"delete_ingredient", "delete_ingredient", map[string]any{"ingredient_id": id1},
+			"delete_ingredient", "delete_ingredient",
+			map[string]any{"ingredient_id": id1},
 			"recipe", http.MethodDelete, "/api/v1/ingredients/" + id1, "", 204, "", deleted,
 		},
 		{
@@ -175,14 +192,16 @@ func writeCases() []writeCase {
 			`{"meta":{"reassigned":7}}`, `{"reassigned":7}`,
 		},
 		{
-			"create_category", "create_category", map[string]any{"name": "Dairy"},
+			"create_category", "create_category",
+			map[string]any{"name": "Dairy"},
 			"category", http.MethodPost, "/api/v1/categories",
 			post("categories", `{"name":"Dairy"}`), 201, category, categoryOut,
 		},
 		updateCategory("update_category name", map[string]any{"name": "Dairy"}, `{"name":"Dairy"}`),
 		updateCategory("update_category sort_order", map[string]any{"sort_order": 0}, `{"sort_order":0}`),
 		{
-			"delete_category", "delete_category", map[string]any{"category_id": id1},
+			"delete_category", "delete_category",
+			map[string]any{"category_id": id1},
 			"category", http.MethodDelete, "/api/v1/categories/" + id1, "", 204, "", deleted,
 		},
 	}
@@ -356,25 +375,52 @@ func TestCatalogWriteRefusals(t *testing.T) {
 		{"update_ingredient", map[string]any{"ingredient_id": id1}, noFields},
 		{"update_ingredient", map[string]any{"ingredient_id": id1, "clear_category": false}, noFields},
 		{"update_category", map[string]any{"category_id": id1}, noFields},
-		{"update_recipe", map[string]any{"recipe_id": id1, "tags": []string{"a"}, "source": "s"},
-			"Send tags and source in separate calls: tags are ignored when source changes."},
-		{"update_recipe", map[string]any{"recipe_id": id1, "tags": []string{}, "source": "s"},
-			"Send tags and source in separate calls: tags are ignored when source changes."},
-		{"update_ingredient", map[string]any{"ingredient_id": id1, "clear_category": true, "category_id": id2},
-			"category_id cannot be combined with clear_category"},
-		{"update_ingredient", map[string]any{"ingredient_id": id1, "unit_family": "length"},
-			"unit_family must be one of: count, weight, volume"},
-		{"create_ingredient", map[string]any{"name": "egg", "unit_family": ""},
-			"unit_family must be one of: count, weight, volume"},
+		{
+			"update_recipe",
+			map[string]any{"recipe_id": id1, "tags": []string{"a"}, "source": "s"},
+			"Send tags and source in separate calls: tags are ignored when source changes.",
+		},
+		{
+			"update_recipe",
+			map[string]any{"recipe_id": id1, "tags": []string{}, "source": "s"},
+			"Send tags and source in separate calls: tags are ignored when source changes.",
+		},
+		{
+			"update_ingredient",
+			map[string]any{"ingredient_id": id1, "clear_category": true, "category_id": id2},
+			"category_id cannot be combined with clear_category",
+		},
+		{
+			"update_ingredient",
+			map[string]any{"ingredient_id": id1, "unit_family": "length"},
+			"unit_family must be one of: count, weight, volume",
+		},
+		{
+			"create_ingredient",
+			map[string]any{"name": "egg", "unit_family": ""},
+			"unit_family must be one of: count, weight, volume",
+		},
 		{"create_ingredient", map[string]any{"name": "egg", "category_id": "x"}, "category_id must be a valid ID"},
-		{"merge_ingredients", map[string]any{"source_ingredient_id": id1, "target_ingredient_id": strings.ToUpper(id1)},
-			"source_ingredient_id and target_ingredient_id must differ"},
-		{"categorize_ingredients", map[string]any{"ingredient_ids": []string{}, "category_id": id1},
-			"ingredient_ids must hold 1 to 200 IDs"},
-		{"categorize_ingredients", map[string]any{"ingredient_ids": ids(201), "category_id": id1},
-			"ingredient_ids must hold 1 to 200 IDs"},
-		{"categorize_ingredients", map[string]any{"ingredient_ids": []string{id1, "secret"}, "category_id": id1},
-			"ingredient_ids[1] must be a valid ID"},
+		{
+			"merge_ingredients",
+			map[string]any{"source_ingredient_id": id1, "target_ingredient_id": strings.ToUpper(id1)},
+			"source_ingredient_id and target_ingredient_id must differ",
+		},
+		{
+			"categorize_ingredients",
+			map[string]any{"ingredient_ids": []string{}, "category_id": id1},
+			"ingredient_ids must hold 1 to 200 IDs",
+		},
+		{
+			"categorize_ingredients",
+			map[string]any{"ingredient_ids": ids(201), "category_id": id1},
+			"ingredient_ids must hold 1 to 200 IDs",
+		},
+		{
+			"categorize_ingredients",
+			map[string]any{"ingredient_ids": []string{id1, "secret"}, "category_id": id1},
+			"ingredient_ids[1] must be a valid ID",
+		},
 		{"create_recipe", map[string]any{"title": " ", "source": "s"}, empty("title")},
 		{"create_recipe", map[string]any{"title": "t", "source": ""}, empty("source")},
 		{"create_ingredient", map[string]any{"name": " "}, empty("name")},
@@ -385,8 +431,11 @@ func TestCatalogWriteRefusals(t *testing.T) {
 		{"delete_recipe", map[string]any{"recipe_id": "x"}, "recipe_id must be a valid ID"},
 		{"restore_recipe", map[string]any{"recipe_id": "x"}, "recipe_id must be a valid ID"},
 		{"renormalize_recipe", map[string]any{"recipe_id": "x"}, "recipe_id must be a valid ID"},
-		{"resolve_recipe_ingredient", map[string]any{"recipe_id": id1, "recipe_ingredient_id": "..", "ingredient_id": id1, "save_as_alias": true},
-			"recipe_ingredient_id must be a valid ID"},
+		{
+			"resolve_recipe_ingredient",
+			map[string]any{"recipe_id": id1, "recipe_ingredient_id": "..", "ingredient_id": id1, "save_as_alias": true},
+			"recipe_ingredient_id must be a valid ID",
+		},
 		{"remove_ingredient_alias", map[string]any{"ingredient_id": id1, "alias_id": ".."}, "alias_id must be a valid ID"},
 		{"delete_ingredient", map[string]any{"ingredient_id": ".."}, "ingredient_id must be a valid ID"},
 		{"delete_category", map[string]any{"category_id": ".."}, "category_id must be a valid ID"},

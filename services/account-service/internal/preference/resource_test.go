@@ -112,20 +112,30 @@ func TestUpdatePreference(t *testing.T) {
 		wantActive func(h ids) uuid.UUID
 	}{
 		{name: "own theme", members: func(ids) string { return theme }, wantStatus: http.StatusOK, wantTheme: "dark"},
-		{name: "own household by attribute", members: func(h ids) string { return attributeForm(h.mine.String()) },
-			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine }},
-		{name: "own household by relationship", members: func(h ids) string { return relationshipForm(h.mine.String()) },
-			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine }},
-		{name: "theme and own household", members: func(h ids) string { return theme + "," + relationshipForm(h.mine.String()) },
-			wantStatus: http.StatusOK, wantTheme: "dark", wantActive: func(h ids) uuid.UUID { return h.mine }},
-		{name: "both forms agreeing", members: func(h ids) string { return attributeForm(h.mine.String()) + "," + relationshipForm(h.mine.String()) },
-			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine }},
+		{
+			name: "own household by attribute", members: func(h ids) string { return attributeForm(h.mine.String()) },
+			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine },
+		},
+		{
+			name: "own household by relationship", members: func(h ids) string { return relationshipForm(h.mine.String()) },
+			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine },
+		},
+		{
+			name: "theme and own household", members: func(h ids) string { return theme + "," + relationshipForm(h.mine.String()) },
+			wantStatus: http.StatusOK, wantTheme: "dark", wantActive: func(h ids) uuid.UUID { return h.mine },
+		},
+		{
+			name: "both forms agreeing", members: func(h ids) string { return attributeForm(h.mine.String()) + "," + relationshipForm(h.mine.String()) },
+			wantStatus: http.StatusOK, wantActive: func(h ids) uuid.UUID { return h.mine },
+		},
 		{name: "both forms differing", members: func(h ids) string {
 			return attributeForm(h.mine.String()) + "," + relationshipForm(h.elsewhere.String())
 		}, wantStatus: http.StatusBadRequest},
 		{name: "another user's row", members: func(ids) string { return theme }, othersRow: true, wantStatus: http.StatusNotFound},
-		{name: "another user's row with own household", members: func(h ids) string { return attributeForm(h.mine.String()) },
-			othersRow: true, wantStatus: http.StatusNotFound},
+		{
+			name: "another user's row with own household", members: func(h ids) string { return attributeForm(h.mine.String()) },
+			othersRow: true, wantStatus: http.StatusNotFound,
+		},
 		{name: "household not the caller's by attribute", members: func(h ids) string { return attributeForm(h.other.String()) }, wantStatus: http.StatusForbidden},
 		{name: "household not the caller's by relationship", members: func(h ids) string { return relationshipForm(h.other.String()) }, wantStatus: http.StatusForbidden},
 		{name: "caller's household in another tenant by attribute", members: func(h ids) string { return attributeForm(h.foreign.String()) }, wantStatus: http.StatusForbidden},
@@ -134,8 +144,10 @@ func TestUpdatePreference(t *testing.T) {
 		{name: "theme with forbidden household by attribute", members: func(h ids) string {
 			return `"attributes":{"theme":"dark","active_household_id":"` + h.other.String() + `"}`
 		}, wantStatus: http.StatusForbidden},
-		{name: "theme with forbidden household by relationship", members: func(h ids) string { return theme + "," + relationshipForm(h.other.String()) },
-			wantStatus: http.StatusForbidden},
+		{
+			name: "theme with forbidden household by relationship", members: func(h ids) string { return theme + "," + relationshipForm(h.other.String()) },
+			wantStatus: http.StatusForbidden,
+		},
 		{name: "empty theme", members: func(ids) string { return `"attributes":{"theme":""}` }, wantStatus: http.StatusBadRequest},
 		{name: "empty theme with own household by attribute", members: func(h ids) string {
 			return `"attributes":{"theme":"","active_household_id":"` + h.mine.String() + `"}`
@@ -143,11 +155,15 @@ func TestUpdatePreference(t *testing.T) {
 		{name: "empty theme with own household by relationship", members: func(h ids) string {
 			return `"attributes":{"theme":""},` + relationshipForm(h.mine.String())
 		}, wantStatus: http.StatusBadRequest},
-		{name: "empty theme on another user's row", members: func(ids) string { return `"attributes":{"theme":""}` },
-			othersRow: true, wantStatus: http.StatusNotFound},
+		{
+			name: "empty theme on another user's row", members: func(ids) string { return `"attributes":{"theme":""}` },
+			othersRow: true, wantStatus: http.StatusNotFound,
+		},
 		{name: "malformed relationship id", members: func(ids) string { return relationshipForm("nope") }, wantStatus: http.StatusBadRequest},
-		{name: "null relationship only", members: func(ids) string { return `"relationships":{"activeHousehold":{"data":null}}` },
-			wantStatus: http.StatusBadRequest},
+		{
+			name: "null relationship only", members: func(ids) string { return `"relationships":{"activeHousehold":{"data":null}}` },
+			wantStatus: http.StatusBadRequest,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

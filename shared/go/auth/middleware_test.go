@@ -118,38 +118,60 @@ func TestMiddleware(t *testing.T) {
 	}{
 		{name: "no cookie", headers: both, status: 401},
 		{name: "garbage cookie", token: func(*testing.T, *authtest.Env) string { return "garbage" }, headers: both, status: 401},
-		{name: "browser both headers", token: browser, headers: both, status: 200,
-			want: &echo{tenantID, houseID, userID}, calls: granted},
-		{name: "browser household only", token: browser, headers: map[string]string{"X-Household-ID": houseID.String()}, status: 200,
-			want: &echo{tenantID, houseID, userID}, calls: &authtest.Call{UserID: userID, HouseholdID: houseID}},
-		{name: "browser tenant only", token: browser, headers: map[string]string{"X-Tenant-ID": tenantID.String()}, status: 200,
-			want: &echo{tenantID, uuid.Nil, userID}, calls: &authtest.Call{UserID: userID, TenantID: tenantID}},
+		{
+			name: "browser both headers", token: browser, headers: both, status: 200,
+			want: &echo{tenantID, houseID, userID}, calls: granted,
+		},
+		{
+			name: "browser household only", token: browser, headers: map[string]string{"X-Household-ID": houseID.String()}, status: 200,
+			want: &echo{tenantID, houseID, userID}, calls: &authtest.Call{UserID: userID, HouseholdID: houseID},
+		},
+		{
+			name: "browser tenant only", token: browser, headers: map[string]string{"X-Tenant-ID": tenantID.String()}, status: 200,
+			want: &echo{tenantID, uuid.Nil, userID}, calls: &authtest.Call{UserID: userID, TenantID: tenantID},
+		},
 		{name: "browser no headers", token: browser, status: 403, code: "context_forbidden"},
-		{name: "browser malformed tenant", token: browser, status: 403, code: "context_forbidden",
-			headers: map[string]string{"X-Tenant-ID": "not-a-uuid", "X-Household-ID": houseID.String()}},
-		{name: "browser foreign tenant", token: browser, headers: map[string]string{"X-Tenant-ID": foreign.String()},
-			status: 403, code: "context_forbidden", calls: &authtest.Call{UserID: userID, TenantID: foreign}},
-		{name: "checker error", token: browser, headers: both, failure: errors.New("boom"),
-			status: 503, code: "membership_unavailable", calls: granted},
-		{name: "agent ignores headers", token: agent(auth.AccessRead),
+		{
+			name: "browser malformed tenant", token: browser, status: 403, code: "context_forbidden",
+			headers: map[string]string{"X-Tenant-ID": "not-a-uuid", "X-Household-ID": houseID.String()},
+		},
+		{
+			name: "browser foreign tenant", token: browser, headers: map[string]string{"X-Tenant-ID": foreign.String()},
+			status: 403, code: "context_forbidden", calls: &authtest.Call{UserID: userID, TenantID: foreign},
+		},
+		{
+			name: "checker error", token: browser, headers: both, failure: errors.New("boom"),
+			status: 503, code: "membership_unavailable", calls: granted,
+		},
+		{
+			name: "agent ignores headers", token: agent(auth.AccessRead),
 			headers: map[string]string{"X-Tenant-ID": foreign.String(), "X-Household-ID": foreign.String()},
-			status:  200, want: &echo{tenantID, houseID, userID}, calls: granted},
+			status:  200, want: &echo{tenantID, houseID, userID}, calls: granted,
+		},
 		{name: "agent missing tenant", token: agent(auth.AccessRead, func(c *auth.Claims) { c.TenantID = uuid.Nil }), headers: both, status: 401},
 		{name: "agent missing household", token: agent(auth.AccessRead, func(c *auth.Claims) { c.HouseholdID = uuid.Nil }), headers: both, status: 401},
 		{name: "agent missing key ID", token: agent(auth.AccessRead, func(c *auth.Claims) { c.APIKeyID = uuid.Nil }), status: 401},
 		{name: "agent unknown access level", token: agent("admin"), status: 401},
 		{name: "agent read GET", token: agent(auth.AccessRead), status: 200, want: &echo{tenantID, houseID, userID}, calls: granted},
-		{name: "agent read HEAD", method: http.MethodHead, token: agent(auth.AccessRead), status: 200,
-			want: &echo{tenantID, houseID, userID}, calls: granted},
+		{
+			name: "agent read HEAD", method: http.MethodHead, token: agent(auth.AccessRead), status: 200,
+			want: &echo{tenantID, houseID, userID}, calls: granted,
+		},
 		{name: "agent read POST", method: http.MethodPost, token: agent(auth.AccessRead), status: 403, code: "context_forbidden"},
-		{name: "agent read POST read-only route", method: http.MethodPost, path: "/api/v1/parse", token: agent(auth.AccessRead),
+		{
+			name: "agent read POST read-only route", method: http.MethodPost, path: "/api/v1/parse", token: agent(auth.AccessRead),
 			opts:   []auth.Option{auth.WithReadOnlyRoute(http.MethodPost, "/api/v1/parse")},
-			status: 200, want: &echo{tenantID, houseID, userID}, calls: granted},
-		{name: "agent read POST outside read-only route", method: http.MethodPost, token: agent(auth.AccessRead),
+			status: 200, want: &echo{tenantID, houseID, userID}, calls: granted,
+		},
+		{
+			name: "agent read POST outside read-only route", method: http.MethodPost, token: agent(auth.AccessRead),
 			opts:   []auth.Option{auth.WithReadOnlyRoute(http.MethodPost, "/api/v1/parse")},
-			status: 403, code: "context_forbidden"},
-		{name: "agent read_write POST", method: http.MethodPost, token: agent(auth.AccessReadWrite), status: 200,
-			want: &echo{tenantID, houseID, userID}, calls: granted},
+			status: 403, code: "context_forbidden",
+		},
+		{
+			name: "agent read_write POST", method: http.MethodPost, token: agent(auth.AccessReadWrite), status: 200,
+			want: &echo{tenantID, houseID, userID}, calls: granted,
+		},
 	}
 
 	for _, tc := range tests {

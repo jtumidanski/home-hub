@@ -39,46 +39,58 @@ func planShoppingCases() []writeCase {
 
 	updatePlanItem := func(name string, args map[string]any, attrs string) writeCase {
 		args["plan_id"], args["item_id"] = id2, id1
-		return writeCase{name, "update_meal_plan_item", args, "recipe", http.MethodPatch, items + "/" + id1,
-			patch("plan-items", attrs), 200, item, itemOut}
+		return writeCase{
+			name, "update_meal_plan_item", args, "recipe", http.MethodPatch, items + "/" + id1,
+			patch("plan-items", attrs), 200, item, itemOut,
+		}
 	}
 	updateEntry := func(name string, args map[string]any, attrs string) writeCase {
 		args["list_id"], args["item_id"] = id2, id1
-		return writeCase{name, "update_shopping_item", args, "shopping", http.MethodPatch, entries + "/" + id1,
-			patch("shopping-items", attrs), 200, entry, entryOut}
+		return writeCase{
+			name, "update_shopping_item", args, "shopping", http.MethodPatch, entries + "/" + id1,
+			patch("shopping-items", attrs), 200, entry, entryOut,
+		}
 	}
 	check := func(checked bool) writeCase {
 		value := strconv.FormatBool(checked)
-		return writeCase{"check_shopping_item " + value, "check_shopping_item",
+		return writeCase{
+			"check_shopping_item " + value, "check_shopping_item",
 			map[string]any{"list_id": id2, "item_id": id1, "checked": checked},
 			"shopping", http.MethodPatch, entries + "/" + id1 + "/check",
-			patch("shopping-items", `{"checked":`+value+`}`), 200, entry, entryOut}
+			patch("shopping-items", `{"checked":`+value+`}`), 200, entry, entryOut,
+		}
 	}
 
 	return []writeCase{
 		{
-			"create_meal_plan", "create_meal_plan", map[string]any{"starts_on": "2026-03-02"},
+			"create_meal_plan", "create_meal_plan",
+			map[string]any{"starts_on": "2026-03-02"},
 			"recipe", http.MethodPost, plans, post("plans", `{"starts_on":"2026-03-02"}`), 201, plan, planOut,
 		},
 		{
-			"create_meal_plan named", "create_meal_plan", map[string]any{"starts_on": "2026-03-02", "name": "Week"},
+			"create_meal_plan named", "create_meal_plan",
+			map[string]any{"starts_on": "2026-03-02", "name": "Week"},
 			"recipe", http.MethodPost, plans, post("plans", `{"starts_on":"2026-03-02","name":"Week"}`), 201, plan, planOut,
 		},
 		{
-			"update_meal_plan", "update_meal_plan", map[string]any{"plan_id": id1, "name": "Week"},
+			"update_meal_plan", "update_meal_plan",
+			map[string]any{"plan_id": id1, "name": "Week"},
 			"recipe", http.MethodPatch, plans + "/" + id1, patch("plans", `{"name":"Week"}`), 200, plan, planOut,
 		},
 		{
-			"duplicate_meal_plan", "duplicate_meal_plan", map[string]any{"plan_id": id2, "starts_on": "2026-03-09"},
+			"duplicate_meal_plan", "duplicate_meal_plan",
+			map[string]any{"plan_id": id2, "starts_on": "2026-03-09"},
 			"recipe", http.MethodPost, plans + "/" + id2 + "/duplicate",
 			post("plans", `{"starts_on":"2026-03-09"}`), 201, plan, planOut,
 		},
 		{
-			"set_meal_plan_lock true", "set_meal_plan_lock", map[string]any{"plan_id": id1, "locked": true},
+			"set_meal_plan_lock true", "set_meal_plan_lock",
+			map[string]any{"plan_id": id1, "locked": true},
 			"recipe", http.MethodPost, plans + "/" + id1 + "/lock", "", 200, plan, planOut,
 		},
 		{
-			"set_meal_plan_lock false", "set_meal_plan_lock", map[string]any{"plan_id": id1, "locked": false},
+			"set_meal_plan_lock false", "set_meal_plan_lock",
+			map[string]any{"plan_id": id1, "locked": false},
 			"recipe", http.MethodPost, plans + "/" + id1 + "/unlock", "", 200, plan, planOut,
 		},
 		{
@@ -104,27 +116,33 @@ func planShoppingCases() []writeCase {
 		updatePlanItem("update_meal_plan_item clear notes", map[string]any{"notes": "", "day": nil}, `{"notes":""}`),
 		updatePlanItem("update_meal_plan_item position", map[string]any{"position": 2}, `{"position":2}`),
 		{
-			"remove_meal_plan_item", "remove_meal_plan_item", map[string]any{"plan_id": id2, "item_id": id1},
+			"remove_meal_plan_item", "remove_meal_plan_item",
+			map[string]any{"plan_id": id2, "item_id": id1},
 			"recipe", http.MethodDelete, items + "/" + id1, "", 204, "", deleted,
 		},
 		{
-			"create_shopping_list", "create_shopping_list", map[string]any{"name": "Weekly"},
+			"create_shopping_list", "create_shopping_list",
+			map[string]any{"name": "Weekly"},
 			"shopping", http.MethodPost, lists, post("shopping-lists", `{"name":"Weekly"}`), 201, list, listOut,
 		},
 		{
-			"rename_shopping_list", "rename_shopping_list", map[string]any{"list_id": id1, "name": "Weekly"},
+			"rename_shopping_list", "rename_shopping_list",
+			map[string]any{"list_id": id1, "name": "Weekly"},
 			"shopping", http.MethodPatch, lists + "/" + id1, patch("shopping-lists", `{"name":"Weekly"}`), 200, list, listOut,
 		},
 		{
-			"set_shopping_list_archived true", "set_shopping_list_archived", map[string]any{"list_id": id1, "archived": true},
+			"set_shopping_list_archived true", "set_shopping_list_archived",
+			map[string]any{"list_id": id1, "archived": true},
 			"shopping", http.MethodPost, lists + "/" + id1 + "/archive", bare("shopping-lists"), 200, list, listOut,
 		},
 		{
-			"set_shopping_list_archived false", "set_shopping_list_archived", map[string]any{"list_id": id1, "archived": false},
+			"set_shopping_list_archived false", "set_shopping_list_archived",
+			map[string]any{"list_id": id1, "archived": false},
 			"shopping", http.MethodPost, lists + "/" + id1 + "/unarchive", bare("shopping-lists"), 200, list, listOut,
 		},
 		{
-			"delete_shopping_list", "delete_shopping_list", map[string]any{"list_id": id1},
+			"delete_shopping_list", "delete_shopping_list",
+			map[string]any{"list_id": id1},
 			"shopping", http.MethodDelete, lists + "/" + id1, "", 204, "", deleted,
 		},
 		{
@@ -141,11 +159,13 @@ func planShoppingCases() []writeCase {
 		check(true),
 		check(false),
 		{
-			"uncheck_all_shopping_items", "uncheck_all_shopping_items", map[string]any{"list_id": id1},
+			"uncheck_all_shopping_items", "uncheck_all_shopping_items",
+			map[string]any{"list_id": id1},
 			"shopping", http.MethodPost, lists + "/" + id1 + "/items/uncheck-all", bare("shopping-lists"), 200, list, listOut,
 		},
 		{
-			"remove_shopping_item", "remove_shopping_item", map[string]any{"list_id": id2, "item_id": id1},
+			"remove_shopping_item", "remove_shopping_item",
+			map[string]any{"list_id": id2, "item_id": id1},
 			"shopping", http.MethodDelete, entries + "/" + id1, "", 204, "", deleted,
 		},
 		{
@@ -260,11 +280,18 @@ func TestPlanShoppingWriteRefusals(t *testing.T) {
 		{"add_shopping_items", map[string]any{"list_id": "x", "items": named(1)}, invalid("list_id")},
 		{"add_shopping_items", map[string]any{"list_id": id1, "items": entries()}, "items must hold 1 to 100 entries"},
 		{"add_shopping_items", map[string]any{"list_id": id1, "items": named(101)}, "items must hold 1 to 100 entries"},
-		{"add_shopping_items", map[string]any{"list_id": id1,
-			"items": entries(map[string]any{"name": "Milk"}, map[string]any{"name": " "})}, empty("items[1].name")},
-		{"add_shopping_items", map[string]any{"list_id": id1,
-			"items": entries(map[string]any{"name": "Milk"}, map[string]any{"name": "Eggs", "category_id": "secret"})},
-			invalid("items[1].category_id")},
+		{"add_shopping_items", map[string]any{
+			"list_id": id1,
+			"items":   entries(map[string]any{"name": "Milk"}, map[string]any{"name": " "}),
+		}, empty("items[1].name")},
+		{
+			"add_shopping_items",
+			map[string]any{
+				"list_id": id1,
+				"items":   entries(map[string]any{"name": "Milk"}, map[string]any{"name": "Eggs", "category_id": "secret"}),
+			},
+			invalid("items[1].category_id"),
+		},
 		{"update_shopping_item", entry(nil), "no fields to update"},
 		{"update_shopping_item", entry(map[string]any{"name": " "}), empty("name")},
 		{"update_shopping_item", entry(map[string]any{"category_id": ""}), invalid("category_id")},
