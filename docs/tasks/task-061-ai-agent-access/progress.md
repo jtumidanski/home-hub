@@ -98,3 +98,32 @@ Task 7: complete (commits 7b3bb4d..9f89997)
 Note: for Tasks 8 to 11, confirmed against GORM 1.31.2: `Save` on a row the filter excludes falls back to an unfiltered upsert, and `Scan`, `Row` and `Rows` skip the filter. Each brief must list the service's `Save` and `Scan` calls.
 Note: the Task 8 brief is finished in `.superpowers/sdd/plan/task-8-brief.md`, with patterns and constraints. Do not regenerate it; dispatch it.
 Handoff after Task 7 (gate 7b3bb4d..9f89997 unreconciled)
+Task 7: gate PASS (7b3bb4d..9f89997, --quick, re-run). last-gated-commit 9f89997
+Agent: Task 8 type=task-implementer model=sonnet status=DONE commit=a7d131c
+Agent: Task 8 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 8: minor (deferred): no test fails if `WithHouseholdFilter()` is removed from a service's `database.Connect` call; applies to Tasks 10 and 11 too
+Task 8: minor (deferred): an old plan item that references another household's recipe still shows its classification and servings beside "(deleted recipe)"
+Task 8: complete (commits 3df00d5..a7d131c)
+Ruling: `POST /recipes/{id}/renormalize` writes no audit event when the recipe has no visible ingredients, and keeps its 200 — it logged foreign recipe IDs under the caller's tenant; added to Task 9, which edits that package — a two-line revert if wrong.
+Task 8: gate PASS (9f89997..a7d131c, --quick). last-gated-commit a7d131c
+Agent: Task 9 type=task-implementer model=sonnet status=DONE commit=da6c428
+Agent: Task 9 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 9: minor (deferred to Task 22): recipe-service docs/rest.md:576 lists the removed `ErrHasReferences` 409 and lacks the new 400 and 404 responses
+Task 9: minor (deferred): Merge takes no row lock, so two opposite merges at the same time could delete both ingredients
+Task 9: minor (deferred, predates branch): IngredientDetailPage.tsx:82 shows "still referenced" for every delete error, including the new 404
+Task 9: complete (commits a7d131c..da6c428)
+Task 9: gate PASS (a7d131c..da6c428, --quick). last-gated-commit da6c428
+Agent: Task 10 type=task-implementer model=sonnet status=DONE commit=ebac8f1
+Task 10: minor (deferred to Task 22): shopping-service README.md lacks ACCOUNT_SERVICE_URL and INTERNAL_SERVICE_TOKEN
+Agent: Task 10 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 10: minor (deferred): the isolation tests omit foreign-list cases for SubstituteItem and RemoveItemSubstitution
+Task 10: complete (commits da6c428..ebac8f1)
+Task 10: gate PASS (da6c428..ebac8f1, --quick). last-gated-commit ebac8f1
+Agent: Task 11 type=task-implementer model=sonnet status=DONE commit=ae69359
+Agent: Task 11 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 11: minor (deferred): the package summary isolation test proves only the in-transit count; arriving-today and exception counts are zero with or without the filter
+Task 11: minor (deferred): the productivity summary test does not assert completed-today, upcoming and snoozed counts
+Task 11: complete (commits ebac8f1..ae69359)
+Task 11: gate PASS (ebac8f1..ae69359, --quick). last-gated-commit ae69359
+Note: for Task 12, generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-11-brief.md`. Adoption examples: `services/{recipe,shopping,package}-service/cmd/`. The seven services do not use the household filter. After Task 12, `LegacyMiddleware` must be gone.
+Handoff after Task 11 (4 tasks completed this session)
