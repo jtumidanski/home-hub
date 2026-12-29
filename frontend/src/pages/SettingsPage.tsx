@@ -10,6 +10,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { Check, Moon, Sun, Shuffle, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/page-header";
+import { ApiKeysSection } from "@/components/features/api-keys/api-keys-section";
 import { membershipRoleLabelMap } from "@/types/models/membership";
 import { cn } from "@/lib/utils";
 
@@ -270,6 +271,8 @@ export function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <ApiKeysSection />
     </div>
   );
 }

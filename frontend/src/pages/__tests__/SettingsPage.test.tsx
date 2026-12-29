@@ -19,6 +19,10 @@ vi.mock("@/lib/hooks/api/use-auth", () => ({
   useUpdateMe: () => ({ mutate: mockMutate, isPending: false }),
 }));
 
+vi.mock("@/components/features/api-keys/api-keys-section", () => ({
+  ApiKeysSection: () => <div data-testid="api-keys-section" />,
+}));
+
 import { SettingsPage } from "../SettingsPage";
 
 describe("SettingsPage", () => {
@@ -58,6 +62,11 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Jane Doe")).toBeInTheDocument();
     expect(screen.getByText("jane@example.com")).toBeInTheDocument();
     expect(screen.getByText("Owner")).toBeInTheDocument();
+  });
+
+  it("includes the API keys section", () => {
+    render(<SettingsPage />);
+    expect(screen.getByTestId("api-keys-section")).toBeInTheDocument();
   });
 
   it("renders theme toggle button with correct label", () => {

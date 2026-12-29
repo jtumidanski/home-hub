@@ -67,6 +67,10 @@ export function isValidationError(error: unknown): error is ValidationError {
   return isAppError(error) && error.type === "validation";
 }
 
+export function isConflictError(error: unknown): error is ConflictError {
+  return isAppError(error) && error.type === "conflict";
+}
+
 export function isServerError(error: unknown): error is ServerError {
   return isAppError(error) && error.type === "server";
 }

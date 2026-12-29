@@ -12,6 +12,7 @@ export { recipeService } from "./recipe";
 export { ingredientService } from "./ingredient";
 export { mealsService } from "./meals";
 export { calendarService } from "./calendar";
+export { apiKeysService } from "./api-keys";
 
 // Types re-exported per service
 export type { AuthProvider } from "./auth";
