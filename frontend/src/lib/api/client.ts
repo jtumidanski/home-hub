@@ -63,6 +63,7 @@ class ApiClient {
   private householdId: string | null = null;
   private pendingRequests = new Map<string, Promise<unknown>>();
   private cache = new Map<string, CacheEntry>();
+  private cacheGeneration = 0;
   private refreshPromise: Promise<boolean> | null = null;
   private isRedirecting = false;
 
@@ -279,8 +280,10 @@ class ApiClient {
     return null;
   }
 
-  private setCache<T>(key: string, value: T, options?: RequestOptions): void {
-    if (!options?.cache) return;
+  // `generation` is the cache generation when the request started; a response
+  // that was in flight across a clearCache() is not stored.
+  private setCache<T>(key: string, value: T, generation: number, options?: RequestOptions): void {
+    if (!options?.cache || generation !== this.cacheGeneration) return;
     this.cache.set(key, {
       value,
       expiresAt: Date.now() + options.cache.ttl,
@@ -303,6 +306,9 @@ class ApiClient {
       }
     }
 
+    // Outside the fetcher: a 401 retry still stores under the original key.
+    const generation = this.cacheGeneration;
+
     const fetcher = async (): Promise<T> => {
       const response = await this.fetchWithRetry(
         url,
@@ -314,7 +320,7 @@ class ApiClient {
       }
       if (!response.ok) throw await this.handleError(path, response);
       const result = await response.json() as T;
-      this.setCache(dedupeKey, result, options);
+      this.setCache(dedupeKey, result, generation, options);
       return result;
     };
 
@@ -509,9 +515,11 @@ class ApiClient {
 
   clearCache() {
     this.cache.clear();
+    this.cacheGeneration++;
   }
 
   private async revalidate<T>(path: string, cacheKey: string, options?: RequestOptions): Promise<void> {
+    const generation = this.cacheGeneration;
     try {
       const response = await this.fetchWithRetry(
         `${this.baseUrl}${path}`,
@@ -520,7 +528,7 @@ class ApiClient {
       );
       if (response.ok) {
         const result = await response.json() as T;
-        this.setCache(cacheKey, result, options);
+        this.setCache(cacheKey, result, generation, options);
       } else {
         await this.handleError(path, response);
       }

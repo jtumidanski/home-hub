@@ -302,6 +302,48 @@ describe("ApiClient household access", () => {
     expect(fetchMock()).toHaveBeenCalledTimes(2);
   });
 
+  function deferredResponse() {
+    let resolve!: (response: Response) => void;
+    const promise = new Promise<Response>((r) => { resolve = r; });
+    return { promise, resolve };
+  }
+  const owned = (owner: string) => new Response(JSON.stringify({ owner }), { status: 200 });
+
+  it("does not cache a get that was in flight when the cache was cleared", async () => {
+    const late = deferredResponse();
+    fetchMock()
+      .mockReturnValueOnce(late.promise)
+      .mockImplementation(() => Promise.resolve(owned("fresh")));
+    const options = { cache: { ttl: 60_000 } };
+
+    const first = api.get("/x", options);
+    api.clearCache();
+    late.resolve(owned("late"));
+    await expect(first).resolves.toEqual({ owner: "late" });
+
+    await expect(api.get("/x", options)).resolves.toEqual({ owner: "fresh" });
+    await expect(api.get("/x", options)).resolves.toEqual({ owner: "fresh" });
+    expect(fetchMock()).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not cache a revalidation that was in flight when the cache was cleared", async () => {
+    const late = deferredResponse();
+    fetchMock()
+      .mockResolvedValueOnce(owned("old"))
+      .mockReturnValueOnce(late.promise)
+      .mockImplementation(() => Promise.resolve(owned("fresh")));
+    const options = { cache: { ttl: 60_000 } };
+
+    await api.get("/x", { cache: { ttl: -1, staleWhileRevalidate: true } });
+    await expect(api.get("/x", options)).resolves.toEqual({ owner: "old" });
+    api.clearCache();
+    late.resolve(owned("late"));
+    await flush();
+
+    await expect(api.get("/x", options)).resolves.toEqual({ owner: "fresh" });
+    expect(fetchMock()).toHaveBeenCalledTimes(3);
+  });
+
   it("drops the household header after clearHousehold", async () => {
     fetchMock().mockImplementation(() => Promise.resolve(ok()));
     api.clearHousehold();

@@ -29,6 +29,8 @@ const backend = {
   tenant: null as string | null,
   household: null as string | null,
   requests: [] as Recorded[],
+  // Answers the held /slow request of household A.
+  releaseSlow: null as (() => void) | null,
 };
 
 const originalFetch = globalThis.fetch;
@@ -80,6 +82,12 @@ async function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
     backend.household = body.data.relationships.activeHousehold.data.id;
     return json({ data: {} });
   }
+  // Accepted while the caller still had access, answered only when released.
+  if (path === "/slow" && request.household === "household-a") {
+    return new Promise((resolve) => {
+      backend.releaseSlow = () => resolve(json({ owner: request.household }));
+    });
+  }
   if (request.household !== backend.household) {
     return json({ errors: [{ code: "context_forbidden", detail: "denied" }] }, 403);
   }
@@ -124,6 +132,17 @@ function TenantKeyed() {
   return <div data-testid="unkeyed">{query.data?.owner ?? "none"}</div>;
 }
 
+// Keyed without the household, so recovery removes the query it is waiting on.
+function SlowConsumer() {
+  const { tenant, household } = useTenant();
+  const query = useQuery({
+    queryKey: ["slow", tenant?.id],
+    queryFn: () => api.get<{ owner: string }>("/slow", { cache: { ttl: 60_000 } }),
+    enabled: !!household,
+  });
+  return <div data-testid="slow">{query.data?.owner ?? "none"}</div>;
+}
+
 function Actions() {
   const { setActiveHousehold } = useTenant();
   const accept = useAcceptInvitation();
@@ -147,6 +166,7 @@ describe("household context", () => {
     backend.tenant = "tenant-1";
     backend.household = "household-a";
     backend.requests = [];
+    backend.releaseSlow = null;
     api.clearTenant();
     api.clearCache();
     api.clearPendingRequests();
@@ -180,6 +200,34 @@ describe("household context", () => {
     await expectShows("household-b");
     await screen.findByText("protected");
     expect(login).not.toHaveBeenCalled();
+    const cached = client.getQueryCache().getAll();
+    expect(JSON.stringify(cached.map((q) => [q.queryKey, q.state.data]))).not.toContain("household-a");
+  });
+
+  it("recovers a consumer whose query is in flight when access is lost", async () => {
+    const client = makeQueryClient();
+    render(
+      <Providers client={client}>
+        <HouseholdKeyed />
+        <SlowConsumer />
+      </Providers>,
+    );
+    await waitFor(() => expect(screen.getByTestId("keyed")).toHaveTextContent("household-a"));
+    await waitFor(() => expect(backend.releaseSlow).not.toBeNull());
+    expect(screen.getByTestId("slow")).toHaveTextContent("none");
+
+    backend.household = "household-b";
+    await act(async () => {
+      await expect(api.get("/trigger")).rejects.toMatchObject({ code: "context_forbidden" });
+    });
+    await waitFor(() => expect(screen.getByTestId("slow")).toHaveTextContent("household-b"));
+
+    await act(async () => {
+      backend.releaseSlow!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(screen.getByTestId("slow")).toHaveTextContent("household-b");
     const cached = client.getQueryCache().getAll();
     expect(JSON.stringify(cached.map((q) => [q.queryKey, q.state.data]))).not.toContain("household-a");
   });
