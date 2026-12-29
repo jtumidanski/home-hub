@@ -6,9 +6,9 @@ Commands assume the `home-hub` namespace and a shell at the repository root.
 
 ## Before the merge
 
-### Pre-deployment queries
+### Pre-deployment query
 
-Run these read-only queries. The first finds memberships whose tenant differs from their household's tenant, which the old `POST /memberships` could have created. **Those users lose access** once membership is enforced. Review every row, and also review `account.memberships` for grants you do not expect.
+Run this read-only query. It finds memberships whose tenant differs from their household's tenant, which the old `POST /memberships` could have created. **Those users lose access** once membership is enforced. Review every row, and also review `account.memberships` for grants you do not expect.
 
 ```sql
 SELECT m.id, m.user_id, m.role, m.tenant_id AS membership_tenant, h.tenant_id AS household_tenant
@@ -16,13 +16,7 @@ FROM account.memberships m JOIN account.households h ON h.id = m.household_id
 WHERE m.tenant_id <> h.tenant_id;
 ```
 
-The second finds tenants with no household, which are users part-way through onboarding. The new `tenants.created_by_user_id` column is empty for existing rows, so their creator will be refused when creating the first household. Set the column for those tenants after the new `account-service` has started, or delete the unused tenants.
-
-```sql
-SELECT t.id, t.name FROM account.tenants t
-LEFT JOIN account.households h ON h.tenant_id = t.id
-WHERE h.id IS NULL;
-```
+A tenant that has no household yet (a user part-way through onboarding) cannot be completed after this change. That user creates a new tenant through onboarding; no operator action is needed.
 
 ### Create the internal token Secret
 
@@ -57,7 +51,21 @@ tools/routing_test.sh
 
 ### Record the current images
 
-A merge to `main` publishes each image as both `main` and the commit SHA, and the manifests use `main` with `imagePullPolicy: Always`. Note the SHA now running, for rollback.
+A merge to `main` publishes new images only for the services whose paths changed, so there may be no image tagged with the previous commit. Record the digest each pod is running **before the merge** and keep the file for rollback.
+
+```sh
+kubectl -n home-hub get pods \
+  -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.name}{" "}{.imageID}{"\n"}{end}{end}' \
+  | sed 's#docker-pullable://##' | grep -E '^([a-z]+-service|frontend) ' | sort -u \
+  > "$HOME/home-hub-images-before.txt"
+cat "$HOME/home-hub-images-before.txt"
+```
+
+Check the file before going on:
+
+- it has 14 lines, one for each of the 13 existing services and one for the frontend (`mcp-service` is new);
+- every line ends in `registry.tumidanski/jtumidanski/home-hub-<name>@sha256:<digest>`. A bare `sha256:<digest>` is not a valid image reference;
+- no name appears twice. Two lines for one name mean its pods run different images; decide which is correct and delete the other.
 
 ## Apply named files only
 
@@ -67,9 +75,9 @@ Because of `imagePullPolicy: Always`, any pod that restarts after the merge pull
 
 ## The six steps
 
-Services that check membership probe `account-service` at startup and do not listen until it answers. Their old pods keep serving meanwhile. Their startup probe allows five minutes before Kubernetes restarts them.
+Eleven services wait for `account-service`: calendar, category, dashboard, package, productivity, recipe, shopping, sports, tracker, weather and workout. They probe it at startup and do not listen until it answers. Their old pods keep serving meanwhile. Their startup probe allows five minutes before Kubernetes restarts them. `auth-service` and `mcp-service` do not wait.
 
-1. **Queries.** Run the pre-deployment queries above and resolve the results.
+1. **Query.** Run the pre-deployment query above and resolve the results.
 2. **Token.** Create the Secret as above. Applying a manifest is what deploys its new version, so the manifests are applied in the order of the next steps, not all at once.
 3. **`account-service`.** Deploy it first and confirm the check endpoint answers.
 
@@ -129,7 +137,7 @@ If the membership check misses its target, tune queries or connections. Do not a
 
 ### A pod to measure from
 
-It reads the internal token from the Secret, so the value never appears on your machine.
+It reads the internal token from the Secret, so the value never appears on your machine. Credentials are handed to `curl` in header files inside the pod (`-H @file`, curl 7.55.0 or later), never as arguments, which would show in process listings.
 
 ```sh
 kubectl -n home-hub apply -f - <<'EOF'
@@ -151,6 +159,18 @@ spec:
           key: INTERNAL_SERVICE_TOKEN
 EOF
 kubectl -n home-hub wait --for=condition=Ready pod/latency-probe
+kubectl -n home-hub exec latency-probe -- curl --version
+```
+
+The version must be 7.55.0 or later. Then write the internal token's header file in the pod:
+
+```sh
+kubectl -n home-hub exec latency-probe -- sh -c '
+  umask 077
+  cat > /tmp/internal.hdr <<EOF
+Authorization: Bearer $INTERNAL_SERVICE_TOKEN
+EOF
+'
 ```
 
 Define a helper that reads one time in seconds per line and prints p95 in milliseconds:
@@ -169,35 +189,51 @@ URL="http://account-service:8080/internal/memberships/check?user_id=$USER_ID&ten
 
 # Once, to confirm the answer is 200 with "allowed":true
 kubectl -n home-hub exec latency-probe -- sh -c \
-  'curl -s -w "\n%{http_code}\n" -H "Authorization: Bearer $INTERNAL_SERVICE_TOKEN" "$1"' sh "$URL"
+  'curl -s -w "\n%{http_code}\n" -H @/tmp/internal.hdr "$1"' sh "$URL"
 
 # 500 times
 kubectl -n home-hub exec latency-probe -- sh -c \
-  'curl -s -o /dev/null -w "%{time_total}\n" -H "Authorization: Bearer $INTERNAL_SERVICE_TOKEN" "$1&n=[1-500]"' sh "$URL" | p95
+  'curl -s -o /dev/null -w "%{time_total}\n" -H @/tmp/internal.hdr "$1&n=[1-500]"' sh "$URL" | p95
 ```
 
 ### Tool overhead (100 ms)
 
-Create a **read only** key in Settings. Read it without echoing, and pass it to the pod on standard input. The tool is `list_categories`, which makes one downstream request, `GET /api/v1/categories`. Keep to 100 calls: a key is limited to 120 a minute.
+Create a **read only** key in Settings. The tool is `list_categories`, which makes one downstream request, `GET /api/v1/categories`. Keep to 100 calls: a key is limited to 120 a minute.
+
+Read the key without echoing it. Run this line **on its own** and paste the key at the silent prompt before pasting anything else; in a larger paste, `read` can take the next line as the key.
 
 ```sh
 read -rs KEY
+```
 
+Then run the measurements. The key reaches the pod on standard input.
+
+```sh
 # The tool, through mcp-service. Check one response first: it must not contain "isError":true.
 printf '%s\n' "$KEY" | kubectl -n home-hub exec -i latency-probe -- sh -c '
+  umask 077
   read -r KEY
+  cat > /tmp/key.hdr <<EOF
+Authorization: Bearer $KEY
+EOF
   BODY="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"list_categories\",\"arguments\":{}}}"
-  call() { curl -s -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "$BODY" "$@"; }
+  call() { curl -s -H @/tmp/key.hdr -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "$BODY" "$@"; }
   call http://mcp-service:8080/mcp >&2; echo >&2
   call -o /dev/null -w "%{time_total}\n" "http://mcp-service:8080/mcp?n=[1-100]"
 ' | p95
 
 # The same downstream request, direct. The agent token lives 60 seconds.
 printf '%s\n' "$KEY" | kubectl -n home-hub exec -i latency-probe -- sh -c '
+  umask 077
   read -r KEY
-  JWT=$(printf "{\"key\":\"%s\"}" "$KEY" | curl -s -H "Authorization: Bearer $INTERNAL_SERVICE_TOKEN" -d @- \
-        http://auth-service:8080/internal/api-keys/exchange | sed -n "s/.*\"token\":\"\([^\"]*\)\".*/\1/p")
-  curl -s -o /dev/null -w "%{time_total}\n" -b "access_token=$JWT" "http://category-service:8080/api/v1/categories?n=[1-100]"
+  JWT=$(curl -s -H @/tmp/internal.hdr -d @- http://auth-service:8080/internal/api-keys/exchange <<EOF | sed -n "s/.*\"token\":\"\([^\"]*\)\".*/\1/p"
+{"key":"$KEY"}
+EOF
+  )
+  cat > /tmp/jwt.hdr <<EOF
+Cookie: access_token=$JWT
+EOF
+  curl -s -o /dev/null -w "%{time_total}\n" -H @/tmp/jwt.hdr "http://category-service:8080/api/v1/categories?n=[1-100]"
 ' | p95
 
 unset KEY
@@ -234,14 +270,26 @@ Also confirm that `https://<host>/internal/memberships/check` returns the fronte
 In this order:
 
 1. Remove the `/mcp` path from both hosts in `deploy/k8s/ingress.yaml` and apply that file. This alone disables agents.
-2. Roll back the other services (and the frontend) **before** `account-service`, because new pods of those services need its check endpoint.
+2. Roll back the other services (and the frontend) **before** `account-service`, because new pods of those services need its check endpoint. Use the digests recorded before the merge:
+
+   ```sh
+   grep -v '^account-service ' "$HOME/home-hub-images-before.txt" | while read -r name image; do
+     kubectl -n home-hub set image "deployment/$name" "$name=$image"
+   done
+   grep -v '^account-service ' "$HOME/home-hub-images-before.txt" | while read -r name image; do
+     kubectl -n home-hub rollout status "deployment/$name" </dev/null
+   done
+   ```
+
 3. Roll back `account-service` last.
 
-The manifests use the `main` tag, so roll back by naming the previous commit's image, for example:
+   ```sh
+   grep '^account-service ' "$HOME/home-hub-images-before.txt" | while read -r name image; do
+     kubectl -n home-hub set image "deployment/$name" "$name=$image"
+   done
+   kubectl -n home-hub rollout status deployment/account-service
+   ```
 
-```sh
-kubectl -n home-hub set image deployment/recipe-service \
-  recipe-service=registry.tumidanski/jtumidanski/home-hub-recipe-service:<previous-sha>
-```
+`mcp-service` has no earlier image; with its route removed it can stay or be deleted.
 
 Re-applying a manifest returns the service to `main`, so revert the merge on `main` as well. The schema changes only add a table and a nullable column, which the old code ignores. The Secret can stay.
