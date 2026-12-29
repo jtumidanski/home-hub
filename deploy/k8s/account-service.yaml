@@ -5,7 +5,12 @@ metadata:
   name: account-service
   namespace: home-hub
 spec:
-  replicas: 1
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: account-service
@@ -43,6 +48,11 @@ spec:
               key: DB_NAME
         - name: JWKS_URL
           value: "http://auth-service:8080/api/v1/auth/.well-known/jwks.json"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: internal-service-token
+              key: INTERNAL_SERVICE_TOKEN
         livenessProbe:
           httpGet:
             path: /healthz

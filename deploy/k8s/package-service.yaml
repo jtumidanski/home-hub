@@ -84,6 +84,19 @@ spec:
           value: "30"
         - name: PACKAGE_MAX_ACTIVE_PER_HOUSEHOLD
           value: "25"
+        - name: ACCOUNT_SERVICE_URL
+          value: "http://account-service:8080"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: internal-service-token
+              key: INTERNAL_SERVICE_TOKEN
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
         livenessProbe:
           httpGet:
             path: /healthz

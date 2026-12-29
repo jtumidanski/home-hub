@@ -50,7 +50,6 @@ spec:
             secretKeyRef:
               name: internal-service-token
               key: INTERNAL_SERVICE_TOKEN
-              optional: true
         - name: BOOTSTRAP_SERVERS
           value: "kafka-broker.kafka.svc.cluster.local:9092"
         - name: EVENT_TOPIC_USER_LIFECYCLE
@@ -59,6 +58,12 @@ spec:
           value: "dashboard-service"
         - name: RETENTION_INTERVAL
           value: "6h"
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
         livenessProbe:
           httpGet:
             path: /healthz

@@ -204,6 +204,13 @@ spec:
                             name: sports-service
                             port:
                                 number: 8080
+                  - path: /mcp
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: mcp-service
+                            port:
+                                number: 8080
                   - path: /
                     pathType: Prefix
                     backend:
@@ -401,6 +408,13 @@ spec:
                     backend:
                         service:
                             name: sports-service
+                            port:
+                                number: 8080
+                  - path: /mcp
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: mcp-service
                             port:
                                 number: 8080
                   - path: /

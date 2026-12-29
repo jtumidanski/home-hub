@@ -26,6 +26,9 @@ func Load() Config {
 			Password: envOrDefault("DB_PASSWORD", ""),
 			DBName:   envOrDefault("DB_NAME", "home_hub"),
 			Schema:   "account",
+			// Below the shared default, because two replicas run: together they
+			// open about as many connections as one did.
+			MaxOpenConns: 15,
 		},
 		Port:          envOrDefault("PORT", "8080"),
 		JWKSURL:       envOrDefault("JWKS_URL", "http://auth-service:8080/api/v1/auth/.well-known/jwks.json"),

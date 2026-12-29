@@ -21,6 +21,7 @@ services:
       - shopping-service
       - tracker-service
       - workout-service
+      - mcp-service
 
   frontend:
     container_name: hh-frontend
@@ -44,6 +45,8 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY}
       - JWT_KEY_ID=${JWT_KEY_ID:-home-hub-1}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID}
@@ -66,7 +69,7 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
-      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - BOOTSTRAP_SERVERS=${BOOTSTRAP_SERVERS:-kafka-broker.kafka.svc.cluster.local:9092}
       - EVENT_TOPIC_USER_LIFECYCLE=${EVENT_TOPIC_USER_LIFECYCLE:-home-hub.user.lifecycle}
 
@@ -85,6 +88,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
   weather-service:
     container_name: hh-weather
@@ -101,6 +106,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - REFRESH_INTERVAL_MINUTES=${REFRESH_INTERVAL_MINUTES:-30}
       - CACHE_TTL_MINUTES=${CACHE_TTL_MINUTES:-30}
 
@@ -114,6 +121,8 @@ services:
     environment:
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
   calendar-service:
     container_name: hh-calendar
@@ -130,6 +139,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - GOOGLE_CALENDAR_CLIENT_ID=${GOOGLE_CALENDAR_CLIENT_ID}
       - GOOGLE_CALENDAR_CLIENT_SECRET=${GOOGLE_CALENDAR_CLIENT_SECRET}
       - CALENDAR_TOKEN_ENCRYPTION_KEY=${CALENDAR_TOKEN_ENCRYPTION_KEY}
@@ -150,6 +161,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - USPS_CLIENT_ID=${USPS_CLIENT_ID}
       - USPS_CLIENT_SECRET=${USPS_CLIENT_SECRET}
       - UPS_CLIENT_ID=${UPS_CLIENT_ID}
@@ -177,7 +190,7 @@ services:
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
       - ACCOUNT_SERVICE_URL=http://account-service:8080
-      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - BOOTSTRAP_SERVERS=${BOOTSTRAP_SERVERS:-kafka-broker.kafka.svc.cluster.local:9092}
       - EVENT_TOPIC_USER_LIFECYCLE=${EVENT_TOPIC_USER_LIFECYCLE:-home-hub.user.lifecycle}
       - KAFKA_CONSUMER_GROUP=dashboard-service
@@ -232,6 +245,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - CATEGORY_SERVICE_URL=http://category-service:8080
       - S3_ENDPOINT=rustfs:9000
       - S3_BUCKET=${S3_BUCKET:-home-hub-recipes}
@@ -258,6 +273,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
   tracker-service:
     container_name: hh-tracker
@@ -274,6 +291,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
   workout-service:
     container_name: hh-workout
@@ -290,6 +309,8 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
   shopping-service:
     container_name: hh-shopping
@@ -306,8 +327,27 @@ services:
       - DB_NAME=${DB_NAME:-home_hub}
       - PORT=8080
       - JWKS_URL=http://auth-service:8080/api/v1/auth/.well-known/jwks.json
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
       - CATEGORY_SERVICE_URL=http://category-service:8080
       - RECIPE_SERVICE_URL=http://recipe-service:8080
+
+  mcp-service:
+    container_name: hh-mcp
+    build:
+      context: ../..
+      dockerfile: services/mcp-service/Dockerfile
+    expose:
+      - "8080"
+    environment:
+      - PORT=8080
+      - AUTH_SERVICE_URL=http://auth-service:8080
+      - ACCOUNT_SERVICE_URL=http://account-service:8080
+      - RECIPE_SERVICE_URL=http://recipe-service:8080
+      - CATEGORY_SERVICE_URL=http://category-service:8080
+      - SHOPPING_SERVICE_URL=http://shopping-service:8080
+      - MCP_ALLOWED_ORIGINS=${MCP_ALLOWED_ORIGINS:-http://localhost:8080}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
 
 volumes:
   rustfs-data:

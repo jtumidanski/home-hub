@@ -60,6 +60,19 @@ spec:
               key: CALENDAR_TOKEN_ENCRYPTION_KEY
         - name: SYNC_INTERVAL_MINUTES
           value: "15"
+        - name: ACCOUNT_SERVICE_URL
+          value: "http://account-service:8080"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: internal-service-token
+              key: INTERNAL_SERVICE_TOKEN
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 60
         livenessProbe:
           httpGet:
             path: /healthz

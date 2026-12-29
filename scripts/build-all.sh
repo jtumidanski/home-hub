@@ -12,9 +12,10 @@ echo "Building all services..."
 "$SCRIPT_DIR/build-weather.sh"
 "$SCRIPT_DIR/build-sports.sh"
 "$SCRIPT_DIR/build-recipe.sh"
+"$SCRIPT_DIR/build-mcp.sh"
 "$SCRIPT_DIR/build-frontend.sh"
 
-for service in calendar-service package-service category-service shopping-service; do
+for service in calendar-service package-service category-service shopping-service dashboard-service tracker-service workout-service; do
   echo "Building $service..."
   cd "$ROOT_DIR/services/$service"
   go build ./...

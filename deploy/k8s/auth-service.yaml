@@ -58,6 +58,13 @@ spec:
             secretKeyRef:
               name: auth-secrets
               key: OIDC_CLIENT_SECRET
+        - name: ACCOUNT_SERVICE_URL
+          value: "http://account-service:8080"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: internal-service-token
+              key: INTERNAL_SERVICE_TOKEN
         livenessProbe:
           httpGet:
             path: /healthz

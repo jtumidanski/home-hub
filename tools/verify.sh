@@ -290,7 +290,7 @@ leg_eslint() {
 }
 
 
-# Mirrors .github/workflows/pr.yml's docker matrix exactly: 13 services built
+# Mirrors .github/workflows/pr.yml's docker matrix exactly: 14 services built
 # from the repo root, plus the frontend built from frontend/. Keep in sync with
 # that workflow — a service added there must be added here.
 # Format: <name>|<dockerfile>|<context>
@@ -308,6 +308,7 @@ DOCKER_IMAGES=(
     "weather-service|services/weather-service/Dockerfile|."
     "sports-service|services/sports-service/Dockerfile|."
     "workout-service|services/workout-service/Dockerfile|."
+    "mcp-service|services/mcp-service/Dockerfile|."
     "frontend|frontend/Dockerfile|frontend"
 )
 
@@ -336,7 +337,7 @@ docker_targets() {
     changed="$(git -C "$ROOT" diff --name-only "$base"..HEAD)"
 
     if printf '%s\n' "$changed" | grep -q '^shared/'; then
-        local reason="shared/ changed; fanning out to all 13 service images"
+        local reason="shared/ changed; fanning out to all 14 service images"
         for entry in "${DOCKER_IMAGES[@]}"; do
             name="${entry%%|*}"
             [ "$name" = "frontend" ] && continue
