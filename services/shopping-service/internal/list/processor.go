@@ -80,10 +80,20 @@ func (p *Processor) List(status string) ([]Model, error) {
 	return models, nil
 }
 
-func (p *Processor) Get(id uuid.UUID) (Model, error) {
+// findList loads a list of the caller's tenant and household. Only a missing row
+// is ErrNotFound; other database errors pass through.
+func (p *Processor) findList(id uuid.UUID) (Entity, error) {
 	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Entity{}, ErrNotFound
+	}
+	return e, err
+}
+
+func (p *Processor) Get(id uuid.UUID) (Model, error) {
+	e, err := p.findList(id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	m, err := Make(e)
 	if err != nil {
@@ -113,9 +123,9 @@ func (p *Processor) Create(tenantID, householdID, userID uuid.UUID, name string)
 }
 
 func (p *Processor) Update(id uuid.UUID, name string) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+	e, err := p.findList(id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	if e.Status == "archived" {
 		return Model{}, ErrArchived
@@ -142,16 +152,16 @@ func (p *Processor) Update(id uuid.UUID, name string) (Model, error) {
 }
 
 func (p *Processor) Delete(id uuid.UUID) error {
-	if _, err := GetByID(id)(p.db.WithContext(p.ctx))(); err != nil {
-		return ErrNotFound
+	if _, err := p.findList(id); err != nil {
+		return err
 	}
 	return deleteList(p.db.WithContext(p.ctx), id)
 }
 
 func (p *Processor) Archive(id uuid.UUID) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+	e, err := p.findList(id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	if e.Status == "archived" {
 		return Model{}, ErrAlreadyArchived
@@ -175,7 +185,7 @@ func (p *Processor) Archive(id uuid.UUID) (Model, error) {
 func (p *Processor) validateListModifiable(listID uuid.UUID) error {
 	m, err := p.Get(listID)
 	if err != nil {
-		return ErrNotFound
+		return err
 	}
 	if m.IsArchived() {
 		return ErrArchived
@@ -218,7 +228,7 @@ func (p *Processor) UpdateItem(listID uuid.UUID, itemID uuid.UUID, input item.Up
 	}
 	p.enrichUpdateCategory(&input, accessToken)
 	itemProc := item.NewProcessor(p.l, p.ctx, p.db)
-	return itemProc.Update(itemID, input)
+	return itemProc.Update(listID, itemID, input)
 }
 
 func (p *Processor) RemoveItem(listID uuid.UUID, itemID uuid.UUID) error {
@@ -226,7 +236,7 @@ func (p *Processor) RemoveItem(listID uuid.UUID, itemID uuid.UUID) error {
 		return err
 	}
 	itemProc := item.NewProcessor(p.l, p.ctx, p.db)
-	return itemProc.Delete(itemID)
+	return itemProc.Delete(listID, itemID)
 }
 
 func (p *Processor) CheckItem(listID uuid.UUID, itemID uuid.UUID, checked bool) (item.Model, error) {
@@ -234,7 +244,7 @@ func (p *Processor) CheckItem(listID uuid.UUID, itemID uuid.UUID, checked bool) 
 		return item.Model{}, err
 	}
 	itemProc := item.NewProcessor(p.l, p.ctx, p.db)
-	return itemProc.Check(itemID, checked)
+	return itemProc.Check(listID, itemID, checked)
 }
 
 func (p *Processor) UncheckAllItems(listID uuid.UUID) (Model, []item.Model, error) {
@@ -329,9 +339,9 @@ func (p *Processor) ImportFromMealPlan(listID uuid.UUID, planID uuid.UUID, acces
 }
 
 func (p *Processor) Unarchive(id uuid.UUID) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+	e, err := p.findList(id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	if e.Status != "archived" {
 		return Model{}, ErrNotArchived

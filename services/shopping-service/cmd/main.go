@@ -22,7 +22,10 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "shopping-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
+		database.WithHouseholdFilter(),
 		database.SetMigrations(
 			list.Migration,
 			item.Migration,
@@ -31,16 +34,16 @@ func main() {
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(context.Background(), l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	server.New(l).
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			list.InitializeRoutes(db, cfg.CategoryServiceURL, cfg.RecipeServiceURL)(l, si, api)
-			wishlist.InitializeRoutes(db)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db, CategoryURL: cfg.CategoryServiceURL, RecipeURL: cfg.RecipeServiceURL})
 		}).
 		Run()
 }

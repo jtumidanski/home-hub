@@ -53,7 +53,7 @@ func newSubstFixture(t *testing.T, recipeStatus, catStatus int) substFixture {
 	ctx := testContext(tenantID)
 	l, _ := test.NewNullLogger()
 	p := NewProcessor(l, ctx, db, categoryclient.New(cat.URL), recipeclient.New(rec.URL))
-	lst := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "L")
+	lst := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "L")
 
 	dairyID := uuid.New()
 	dairy, sort := "Dairy", 2
@@ -150,7 +150,7 @@ func TestProcessor_SubstituteItem_OtherTenantList(t *testing.T) {
 
 func TestProcessor_SubstituteItem_ForeignItem(t *testing.T) {
 	f := newSubstFixture(t, 200, 200)
-	listB := createTestList(t, f.p, f.list.TenantID(), uuid.New(), uuid.New(), "B")
+	listB := createTestList(t, f.p, f.list.TenantID(), testHouseholdID, uuid.New(), "B")
 	_, err := f.p.SubstituteItem(listB.Id(), f.item.Id(), "shallots", nil, "tok")
 	assert.ErrorIs(t, err, item.ErrNotFound)
 }

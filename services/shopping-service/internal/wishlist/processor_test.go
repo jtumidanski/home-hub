@@ -32,6 +32,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	require.NoError(t, db.AutoMigrate(&Entity{}))
 	return db
 }

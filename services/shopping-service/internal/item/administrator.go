@@ -20,8 +20,8 @@ func updateItem(db *gorm.DB, e *Entity) error {
 	return db.Save(e).Error
 }
 
-func deleteItem(db *gorm.DB, id uuid.UUID) error {
-	return db.Where("id = ?", id).Delete(&Entity{}).Error
+func deleteItem(db *gorm.DB, listID, id uuid.UUID) error {
+	return db.Where("id = ? AND list_id = ?", id, listID).Delete(&Entity{}).Error
 }
 
 func uncheckAll(db *gorm.DB, listID uuid.UUID) error {

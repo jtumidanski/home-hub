@@ -21,6 +21,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 
 	err = db.AutoMigrate(&Entity{})
 	require.NoError(t, err)
@@ -158,7 +159,8 @@ func TestProcessor_Update(t *testing.T) {
 	db := setupTestDB(t)
 	p := newTestProcessor(t, db)
 
-	created, err := p.Add(AddInput{ListID: uuid.New(), Name: "Original"})
+	listID := uuid.New()
+	created, err := p.Add(AddInput{ListID: listID, Name: "Original"})
 	require.NoError(t, err)
 
 	newName := "Updated"
@@ -187,7 +189,7 @@ func TestProcessor_Update(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			m, err := p.Update(tc.id, tc.input)
+			m, err := p.Update(listID, tc.id, tc.input)
 			if tc.wantErr != nil {
 				assert.ErrorIs(t, err, tc.wantErr)
 				return
@@ -202,7 +204,8 @@ func TestProcessor_Delete(t *testing.T) {
 	db := setupTestDB(t)
 	p := newTestProcessor(t, db)
 
-	created, err := p.Add(AddInput{ListID: uuid.New(), Name: "To Delete"})
+	listID := uuid.New()
+	created, err := p.Add(AddInput{ListID: listID, Name: "To Delete"})
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -216,7 +219,7 @@ func TestProcessor_Delete(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := p.Delete(tc.id)
+			err := p.Delete(listID, tc.id)
 			if tc.wantErr != nil {
 				assert.ErrorIs(t, err, tc.wantErr)
 				return
@@ -230,7 +233,8 @@ func TestProcessor_Check(t *testing.T) {
 	db := setupTestDB(t)
 	p := newTestProcessor(t, db)
 
-	created, err := p.Add(AddInput{ListID: uuid.New(), Name: "Checkable"})
+	listID := uuid.New()
+	created, err := p.Add(AddInput{ListID: listID, Name: "Checkable"})
 	require.NoError(t, err)
 	assert.False(t, created.Checked())
 
@@ -245,7 +249,7 @@ func TestProcessor_Check(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			m, err := p.Check(created.Id(), tc.checked)
+			m, err := p.Check(listID, created.Id(), tc.checked)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, m.Checked())
 		})
@@ -259,8 +263,8 @@ func TestProcessor_UncheckAll(t *testing.T) {
 
 	m1, _ := p.Add(AddInput{ListID: listID, Name: "Item 1"})
 	m2, _ := p.Add(AddInput{ListID: listID, Name: "Item 2"})
-	_, _ = p.Check(m1.Id(), true)
-	_, _ = p.Check(m2.Id(), true)
+	_, _ = p.Check(listID, m1.Id(), true)
+	_, _ = p.Check(listID, m2.Id(), true)
 
 	err := p.UncheckAll(listID)
 	require.NoError(t, err)
@@ -389,7 +393,7 @@ func TestProcessor_Update_PreservesOriginals(t *testing.T) {
 	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
 	require.NoError(t, err)
 
-	_, err = p.Update(orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
+	_, err = p.Update(listID, orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
 	require.NoError(t, err)
 
 	got := reloadItem(t, p, listID, orig.Id())
@@ -408,7 +412,7 @@ func TestProcessor_RemoveSubstitution_AfterPatch(t *testing.T) {
 	orig := addSubTestItem(t, p, listID, "red onion", "1 cup", ptr("Produce"), &catID, ptr(1))
 	_, err := p.Substitute(listID, orig.Id(), SubstituteInput{Name: "shallots"})
 	require.NoError(t, err)
-	_, err = p.Update(orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
+	_, err = p.Update(listID, orig.Id(), UpdateInput{Name: ptr("leeks"), Quantity: ptr("2 cups"), ClearCategory: true})
 	require.NoError(t, err)
 
 	_, err = p.RemoveSubstitution(listID, orig.Id())
@@ -420,4 +424,42 @@ func TestProcessor_RemoveSubstitution_AfterPatch(t *testing.T) {
 	require.NotNil(t, got.CategoryName())
 	assert.Equal(t, "Produce", *got.CategoryName())
 	assert.False(t, got.IsSubstituted())
+}
+
+func TestProcessor_ForeignList(t *testing.T) {
+	p := newTestProcessor(t, setupTestDB(t))
+	listA, listB := uuid.New(), uuid.New()
+	orig := addSubTestItem(t, p, listA, "red onion", "1 cup", nil, nil, nil)
+
+	name := "Hijacked"
+	_, err := p.Update(listB, orig.Id(), UpdateInput{Name: &name})
+	assert.ErrorIs(t, err, ErrNotFound, "Update")
+	_, err = p.Check(listB, orig.Id(), true)
+	assert.ErrorIs(t, err, ErrNotFound, "Check")
+	assert.ErrorIs(t, p.Delete(listB, orig.Id()), ErrNotFound, "Delete")
+
+	got := reloadItem(t, p, listA, orig.Id())
+	assert.Equal(t, "red onion", got.Name())
+	assert.False(t, got.Checked())
+}
+
+func TestProcessor_DatabaseErrorIsNotNotFound(t *testing.T) {
+	db := setupTestDB(t)
+	p := newTestProcessor(t, db)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	listID, id := uuid.New(), uuid.New()
+	ops := map[string]func() error{
+		"Update":     func() error { _, err := p.Update(listID, id, UpdateInput{}); return err },
+		"Check":      func() error { _, err := p.Check(listID, id, true); return err },
+		"Delete":     func() error { return p.Delete(listID, id) },
+		"Substitute": func() error { _, err := p.Substitute(listID, id, SubstituteInput{Name: "x"}); return err },
+	}
+	for name, op := range ops {
+		err := op()
+		require.Error(t, err, name)
+		assert.NotErrorIs(t, err, ErrNotFound, name)
+	}
 }

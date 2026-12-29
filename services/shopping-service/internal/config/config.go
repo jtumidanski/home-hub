@@ -12,6 +12,8 @@ type Config struct {
 	JWKSURL            string
 	CategoryServiceURL string
 	RecipeServiceURL   string
+	AccountServiceURL  string
+	InternalToken      string
 }
 
 func Load() Config {
@@ -28,6 +30,8 @@ func Load() Config {
 		JWKSURL:            envOrDefault("JWKS_URL", "http://auth-service:8080/api/v1/auth/.well-known/jwks.json"),
 		CategoryServiceURL: envOrDefault("CATEGORY_SERVICE_URL", "http://category-service:8080"),
 		RecipeServiceURL:   envOrDefault("RECIPE_SERVICE_URL", "http://recipe-service:8080"),
+		AccountServiceURL:  envOrDefault("ACCOUNT_SERVICE_URL", "http://account-service:8080"),
+		InternalToken:      os.Getenv("INTERNAL_SERVICE_TOKEN"),
 	}
 }
 

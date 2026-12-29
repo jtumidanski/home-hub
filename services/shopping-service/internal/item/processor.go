@@ -22,6 +22,17 @@ func NewProcessor(l logrus.FieldLogger, ctx context.Context, db *gorm.DB) *Proce
 	return &Processor{l: l, ctx: ctx, db: db}
 }
 
+// findItem loads an item of the given list. Items carry no tenant or household,
+// so the caller's check on the list is the only boundary and the item must be
+// looked up through it.
+func (p *Processor) findItem(listID, id uuid.UUID) (Entity, error) {
+	e, err := GetByIDInList(listID, id)(p.db.WithContext(p.ctx))()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Entity{}, ErrNotFound
+	}
+	return e, err
+}
+
 func (p *Processor) GetByListID(listID uuid.UUID) ([]Model, error) {
 	entities, err := GetByListID(listID)(p.db.WithContext(p.ctx))()
 	if err != nil {
@@ -90,10 +101,10 @@ type UpdateInput struct {
 	ClearCategory     bool
 }
 
-func (p *Processor) Update(id uuid.UUID, input UpdateInput) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+func (p *Processor) Update(listID, id uuid.UUID, input UpdateInput) (Model, error) {
+	e, err := p.findItem(listID, id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 
 	if input.Name != nil {
@@ -128,17 +139,17 @@ func (p *Processor) Update(id uuid.UUID, input UpdateInput) (Model, error) {
 	return Make(e)
 }
 
-func (p *Processor) Delete(id uuid.UUID) error {
-	if _, err := GetByID(id)(p.db.WithContext(p.ctx))(); err != nil {
-		return ErrNotFound
+func (p *Processor) Delete(listID, id uuid.UUID) error {
+	if _, err := p.findItem(listID, id); err != nil {
+		return err
 	}
-	return deleteItem(p.db.WithContext(p.ctx), id)
+	return deleteItem(p.db.WithContext(p.ctx), listID, id)
 }
 
-func (p *Processor) Check(id uuid.UUID, checked bool) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+func (p *Processor) Check(listID, id uuid.UUID, checked bool) (Model, error) {
+	e, err := p.findItem(listID, id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	e.Checked = checked
 	if err := updateItem(p.db.WithContext(p.ctx), &e); err != nil {
@@ -169,9 +180,9 @@ func (p *Processor) RemoveSubstitution(listID, id uuid.UUID) (Model, error) {
 }
 
 func (p *Processor) transform(listID, id uuid.UUID, fn func(Model) (Model, error)) (Model, error) {
-	e, err := GetByIDInList(listID, id)(p.db.WithContext(p.ctx))()
+	e, err := p.findItem(listID, id)
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
 	}
 	m, err := Make(e)
 	if err != nil {

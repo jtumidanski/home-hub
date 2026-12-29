@@ -2,6 +2,8 @@ package list
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,7 +13,9 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/shopping-service/internal/categoryclient"
 	"github.com/jtumidanski/home-hub/services/shopping-service/internal/item"
+	"github.com/jtumidanski/home-hub/services/shopping-service/internal/recipeclient"
 	database "github.com/jtumidanski/home-hub/shared/go/database"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
@@ -23,14 +27,19 @@ func setupTestDB(t *testing.T) *gorm.DB {
 
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 
 	err = db.AutoMigrate(&Entity{}, &item.Entity{})
 	require.NoError(t, err)
 	return db
 }
 
+// testHouseholdID is the household of testContext; lists a test expects to see
+// must be created in it.
+var testHouseholdID = uuid.New()
+
 func testContext(tenantID uuid.UUID) context.Context {
-	t := tenantctx.New(tenantID, uuid.New(), uuid.New())
+	t := tenantctx.New(tenantID, testHouseholdID, uuid.New())
 	return tenantctx.WithContext(context.Background(), t)
 }
 
@@ -100,7 +109,7 @@ func TestProcessor_Get(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Groceries")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Groceries")
 
 	tests := []struct {
 		name    string
@@ -130,8 +139,8 @@ func TestProcessor_List(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Active List")
-	archived := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Archived List")
+	createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Active List")
+	archived := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Archived List")
 	_, _ = p.Archive(archived.Id())
 
 	tests := []struct {
@@ -159,8 +168,8 @@ func TestProcessor_Update(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Original")
-	archived := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "To Archive")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Original")
+	archived := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "To Archive")
 	_, _ = p.Archive(archived.Id())
 
 	tests := []struct {
@@ -194,7 +203,7 @@ func TestProcessor_Delete(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "To Delete")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "To Delete")
 
 	tests := []struct {
 		name    string
@@ -223,7 +232,7 @@ func TestProcessor_Archive(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "To Archive")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "To Archive")
 
 	t.Run("archives active list", func(t *testing.T) {
 		m, err := p.Archive(created.Id())
@@ -249,7 +258,7 @@ func TestProcessor_Unarchive(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "To Unarchive")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "To Unarchive")
 	_, _ = p.Archive(created.Id())
 
 	t.Run("unarchives archived list", func(t *testing.T) {
@@ -276,7 +285,7 @@ func TestProcessor_GetWithItems(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	created := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "With Items")
+	created := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "With Items")
 	_, _ = p.AddItem(created.Id(), item.AddInput{Name: "Milk"}, "")
 	_, _ = p.AddItem(created.Id(), item.AddInput{Name: "Bread"}, "")
 
@@ -299,8 +308,8 @@ func TestProcessor_AddItem(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	active := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Active")
-	archived := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Archived")
+	active := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Active")
+	archived := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Archived")
 	_, _ = p.Archive(archived.Id())
 
 	tests := []struct {
@@ -347,7 +356,7 @@ func TestProcessor_RemoveItem(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	active := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Active")
+	active := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Active")
 	added, _ := p.AddItem(active.Id(), item.AddInput{Name: "To Remove"}, "")
 
 	tests := []struct {
@@ -378,7 +387,7 @@ func TestProcessor_UncheckAllItems(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	active := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Active")
+	active := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Active")
 	i1, _ := p.AddItem(active.Id(), item.AddInput{Name: "Item 1"}, "")
 	i2, _ := p.AddItem(active.Id(), item.AddInput{Name: "Item 2"}, "")
 	_, _ = p.CheckItem(active.Id(), i1.Id(), true)
@@ -399,7 +408,7 @@ func TestProcessor_BulkAddItems(t *testing.T) {
 	ctx := testContext(tenantID)
 	p := newTestProcessor(t, db, ctx)
 
-	active := createTestList(t, p, tenantID, uuid.New(), uuid.New(), "Import Target")
+	active := createTestList(t, p, tenantID, testHouseholdID, uuid.New(), "Import Target")
 
 	names := []string{"Flour", "Sugar", "Butter"}
 	for _, name := range names {
@@ -411,4 +420,178 @@ func TestProcessor_BulkAddItems(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Import Target", m.Name())
 	assert.Len(t, items, 3)
+}
+
+// isolationFixture is tenant T with households H1 and H2, and tenant U with
+// household H3. H1 owns the lists "own" and "sibling", H2 and H3 one each.
+// Every list holds one item.
+type isolationFixture struct {
+	db      *gorm.DB
+	h1      *Processor
+	own     seededList
+	sibling seededList
+	foreign map[string]seededList
+}
+
+type seededList struct {
+	list uuid.UUID
+	item uuid.UUID
+}
+
+func newIsolationFixture(t *testing.T) isolationFixture {
+	t.Helper()
+	db := setupTestDB(t)
+
+	// A list outside H1 must be rejected before any downstream call.
+	downstream := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected downstream call: %s %s", r.Method, r.URL.Path)
+	}))
+	t.Cleanup(downstream.Close)
+
+	l, _ := test.NewNullLogger()
+	processor := func(tenantID, householdID uuid.UUID) *Processor {
+		ctx := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, householdID, uuid.New()))
+		return NewProcessor(l, ctx, db, categoryclient.New(downstream.URL), recipeclient.New(downstream.URL))
+	}
+	seed := func(tenantID, householdID uuid.UUID, name string) seededList {
+		p := processor(tenantID, householdID)
+		m := createTestList(t, p, tenantID, householdID, uuid.New(), name)
+		it, err := item.NewProcessor(l, p.ctx, db).Add(item.AddInput{ListID: m.Id(), Name: name + " item"})
+		require.NoError(t, err)
+		require.NoError(t, db.Model(&item.Entity{}).Where("id = ?", it.Id()).Update("checked", true).Error)
+		return seededList{list: m.Id(), item: it.Id()}
+	}
+
+	tenantT, tenantU, h1 := uuid.New(), uuid.New(), uuid.New()
+	return isolationFixture{
+		db:      db,
+		h1:      processor(tenantT, h1),
+		own:     seed(tenantT, h1, "Own"),
+		sibling: seed(tenantT, h1, "Sibling"),
+		foreign: map[string]seededList{
+			"H2": seed(tenantT, uuid.New(), "Two"),
+			"H3": seed(tenantU, uuid.New(), "Three"),
+		},
+	}
+}
+
+func (f isolationFixture) listRow(t *testing.T, id uuid.UUID) Entity {
+	t.Helper()
+	var e Entity
+	require.NoError(t, f.db.Where("id = ?", id).First(&e).Error)
+	return e
+}
+
+func (f isolationFixture) itemRows(t *testing.T, listID uuid.UUID) []item.Entity {
+	t.Helper()
+	var es []item.Entity
+	require.NoError(t, f.db.Where("list_id = ?", listID).Order("id").Find(&es).Error)
+	return es
+}
+
+func TestProcessor_HouseholdIsolation(t *testing.T) {
+	for _, household := range []string{"H2", "H3"} {
+		t.Run(household, func(t *testing.T) {
+			f := newIsolationFixture(t)
+			other := f.foreign[household]
+
+			// Each operation runs against the list both active and archived, so
+			// that a state conflict cannot stand in for the isolation check.
+			for _, status := range []string{"active", "archived"} {
+				require.NoError(t, f.db.Model(&Entity{}).Where("id = ?", other.list).Update("status", status).Error)
+				before, items := f.listRow(t, other.list), f.itemRows(t, other.list)
+
+				models, err := f.h1.List(status)
+				require.NoError(t, err)
+				for _, m := range models {
+					assert.NotEqual(t, other.list, m.Id(), "List(%s)", status)
+				}
+
+				_, err = f.h1.Get(other.list)
+				assert.ErrorIs(t, err, ErrNotFound, "Get")
+				_, _, err = f.h1.GetWithItems(other.list)
+				assert.ErrorIs(t, err, ErrNotFound, "GetWithItems")
+				_, err = f.h1.Update(other.list, "Hijacked")
+				assert.ErrorIs(t, err, ErrNotFound, "Update")
+				_, err = f.h1.Archive(other.list)
+				assert.ErrorIs(t, err, ErrNotFound, "Archive")
+				_, err = f.h1.Unarchive(other.list)
+				assert.ErrorIs(t, err, ErrNotFound, "Unarchive")
+				_, _, _, err = f.h1.ImportFromMealPlan(other.list, uuid.New(), "tok")
+				assert.ErrorIs(t, err, ErrNotFound, "ImportFromMealPlan")
+				_, _, err = f.h1.UncheckAllItems(other.list)
+				assert.ErrorIs(t, err, ErrNotFound, "UncheckAllItems")
+				_, err = f.h1.AddItem(other.list, item.AddInput{Name: "x"}, "tok")
+				assert.ErrorIs(t, err, ErrNotFound, "AddItem")
+				_, err = f.h1.UpdateItem(other.list, other.item, item.UpdateInput{}, "tok")
+				assert.ErrorIs(t, err, ErrNotFound, "UpdateItem")
+				_, err = f.h1.CheckItem(other.list, other.item, false)
+				assert.ErrorIs(t, err, ErrNotFound, "CheckItem")
+				assert.ErrorIs(t, f.h1.RemoveItem(other.list, other.item), ErrNotFound, "RemoveItem")
+				assert.ErrorIs(t, f.h1.Delete(other.list), ErrNotFound, "Delete")
+
+				assert.Equal(t, before, f.listRow(t, other.list))
+				assert.Equal(t, items, f.itemRows(t, other.list))
+			}
+		})
+	}
+}
+
+func TestProcessor_ItemsScopedToList(t *testing.T) {
+	for _, source := range []string{"H1", "H2", "H3"} {
+		t.Run(source, func(t *testing.T) {
+			f := newIsolationFixture(t)
+			other, ok := f.foreign[source]
+			if !ok {
+				other = f.sibling
+			}
+			before := f.itemRows(t, other.list)
+
+			name := "Hijacked"
+			_, err := f.h1.UpdateItem(f.own.list, other.item, item.UpdateInput{Quantity: &name}, "tok")
+			assert.ErrorIs(t, err, item.ErrNotFound, "UpdateItem")
+			_, err = f.h1.CheckItem(f.own.list, other.item, false)
+			assert.ErrorIs(t, err, item.ErrNotFound, "CheckItem")
+			assert.ErrorIs(t, f.h1.RemoveItem(f.own.list, other.item), item.ErrNotFound, "RemoveItem")
+
+			assert.Equal(t, before, f.itemRows(t, other.list))
+		})
+	}
+
+	t.Run("right list", func(t *testing.T) {
+		f := newIsolationFixture(t)
+		qty := "2"
+		updated, err := f.h1.UpdateItem(f.own.list, f.own.item, item.UpdateInput{Quantity: &qty}, "tok")
+		require.NoError(t, err)
+		require.NotNil(t, updated.Quantity())
+		assert.Equal(t, "2", *updated.Quantity())
+		checked, err := f.h1.CheckItem(f.own.list, f.own.item, false)
+		require.NoError(t, err)
+		assert.False(t, checked.Checked())
+		require.NoError(t, f.h1.RemoveItem(f.own.list, f.own.item))
+		assert.Empty(t, f.itemRows(t, f.own.list))
+	})
+}
+
+func TestProcessor_DatabaseErrorIsNotNotFound(t *testing.T) {
+	db := setupTestDB(t)
+	p := newTestProcessor(t, db, testContext(uuid.New()))
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	id := uuid.New()
+	ops := map[string]func() error{
+		"Get":       func() error { _, err := p.Get(id); return err },
+		"Update":    func() error { _, err := p.Update(id, "x"); return err },
+		"Delete":    func() error { return p.Delete(id) },
+		"Archive":   func() error { _, err := p.Archive(id); return err },
+		"Unarchive": func() error { _, err := p.Unarchive(id); return err },
+		"AddItem":   func() error { _, err := p.AddItem(id, item.AddInput{Name: "x"}, ""); return err },
+	}
+	for name, op := range ops {
+		err := op()
+		require.Error(t, err, name)
+		assert.NotErrorIs(t, err, ErrNotFound, name)
+	}
 }
