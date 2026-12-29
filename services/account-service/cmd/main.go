@@ -5,6 +5,7 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/appcontext"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/config"
 	"github.com/jtumidanski/home-hub/services/account-service/internal/household"
@@ -28,6 +29,8 @@ func main() {
 
 	shutdownTracing := logging.InitTracing(l, "account-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
+
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
 
 	db := database.Connect(l, cfg.DB,
 		database.SetMigrations(
@@ -55,6 +58,7 @@ func main() {
 	server.New(l).
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
+			access.InitializeInternalRoutes(db, cfg.InternalToken)(l, router)
 			retention.InitializeInternalRoutes(db, cfg.InternalToken)(l, router)
 			userlifecycle.InitializeRoutes(db, userLifecycleProducer, userlifecycle.Config{
 				Topic:         cfg.TopicUserLifecycle,
