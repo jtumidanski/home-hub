@@ -46,20 +46,22 @@ func (p *Processor) FindOrCreate(tenantID, userID, householdID uuid.UUID) (Model
 	return Make(e)
 }
 
-// SetDefaultDashboard writes the default dashboard pointer; a nil argument
-// clears the field (writes NULL).
-func (p *Processor) SetDefaultDashboard(id uuid.UUID, defaultDashboardID *uuid.UUID) (Model, error) {
-	e, err := updateFields(p.db.WithContext(p.ctx), id, defaultDashboardID)
+// SetDefaultDashboard writes the default dashboard pointer on the user's row; a
+// nil argument clears the field (writes NULL). It returns gorm.ErrRecordNotFound
+// when the row is not the user's.
+func (p *Processor) SetDefaultDashboard(id, userID uuid.UUID, defaultDashboardID *uuid.UUID) (Model, error) {
+	e, err := updateFields(p.db.WithContext(p.ctx), id, userID, defaultDashboardID)
 	if err != nil {
 		return Model{}, err
 	}
 	return Make(e)
 }
 
-// MarkKioskSeeded sets kiosk_dashboard_seeded = TRUE for the given row.
-// Idempotent; the flag is write-once-true.
-func (p *Processor) MarkKioskSeeded(id uuid.UUID) (Model, error) {
-	e, err := markKioskSeeded(p.db.WithContext(p.ctx), id)
+// MarkKioskSeeded sets kiosk_dashboard_seeded = TRUE on the user's row.
+// Idempotent; the flag is write-once-true. It returns gorm.ErrRecordNotFound
+// when the row is not the user's.
+func (p *Processor) MarkKioskSeeded(id, userID uuid.UUID) (Model, error) {
+	e, err := markKioskSeeded(p.db.WithContext(p.ctx), id, userID)
 	if err != nil {
 		return Model{}, err
 	}

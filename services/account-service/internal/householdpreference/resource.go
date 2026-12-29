@@ -65,7 +65,7 @@ func markKioskSeededHandler(db *gorm.DB) server.GetHandler {
 					return
 				}
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				m, err := proc.MarkKioskSeeded(id)
+				m, err := proc.MarkKioskSeeded(id, tenantctx.MustFromContext(r.Context()).UserId())
 				if err != nil {
 					if errors.Is(err, gorm.ErrRecordNotFound) {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "")
@@ -93,7 +93,7 @@ func updateHandler(db *gorm.DB) server.InputHandler[UpdateRequest] {
 			return func(w http.ResponseWriter, r *http.Request) {
 				proc := NewProcessor(d.Logger(), r.Context(), db)
 				// Nil pointer (absent or explicit null) clears the field.
-				m, err := proc.SetDefaultDashboard(id, input.DefaultDashboardId)
+				m, err := proc.SetDefaultDashboard(id, tenantctx.MustFromContext(r.Context()).UserId(), input.DefaultDashboardId)
 				if err != nil {
 					if errors.Is(err, gorm.ErrRecordNotFound) {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "")

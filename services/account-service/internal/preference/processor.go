@@ -8,8 +8,13 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/account-service/internal/access"
 	"github.com/jtumidanski/home-hub/shared/go/model"
 )
+
+// ErrHouseholdForbidden means the user does not belong to the requested
+// household in the active tenant.
+var ErrHouseholdForbidden = errors.New("preference: household not accessible")
 
 type Processor struct {
 	l   logrus.FieldLogger
@@ -43,6 +48,35 @@ func (p *Processor) FindOrCreate(tenantID, userID uuid.UUID) (Model, error) {
 		return Model{}, err
 	}
 	return Make(e)
+}
+
+// Update applies a user's change to their own preference; nil fields are left
+// alone. It returns gorm.ErrRecordNotFound when the row is not the user's, and
+// ErrHouseholdForbidden without writing anything when the household is not.
+func (p *Processor) Update(tenantID, userID, id uuid.UUID, theme *string, householdID *uuid.UUID) (Model, error) {
+	db := p.db.WithContext(p.ctx)
+	if _, err := getOwn(id, tenantID, userID)(db)(); err != nil {
+		return Model{}, err
+	}
+
+	if householdID != nil {
+		// Check treats a nil household as a tenant-only question, so refuse it here.
+		if *householdID == uuid.Nil {
+			return Model{}, ErrHouseholdForbidden
+		}
+		a, err := access.NewChecker(p.db).Check(p.ctx, userID, tenantID, *householdID)
+		if err != nil {
+			return Model{}, err
+		}
+		if !a.Allowed {
+			return Model{}, ErrHouseholdForbidden
+		}
+	}
+
+	if err := updateOwn(db, id, userID, theme, householdID); err != nil {
+		return Model{}, err
+	}
+	return model.Map(Make)(getOwn(id, tenantID, userID)(db))()
 }
 
 func (p *Processor) UpdateTheme(id uuid.UUID, theme string) (Model, error) {

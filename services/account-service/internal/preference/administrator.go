@@ -23,6 +23,26 @@ func create(db *gorm.DB, tenantID, userID uuid.UUID) (Entity, error) {
 	return e, nil
 }
 
+// updateOwn writes the non-nil fields in one statement to the row matching both
+// id and userID.
+func updateOwn(db *gorm.DB, id, userID uuid.UUID, theme *string, householdID *uuid.UUID) error {
+	fields := map[string]any{"updated_at": time.Now().UTC()}
+	if theme != nil {
+		fields["theme"] = *theme
+	}
+	if householdID != nil {
+		fields["active_household_id"] = *householdID
+	}
+	res := db.Model(&Entity{}).Where("id = ? AND user_id = ?", id, userID).Updates(fields)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
 func updateTheme(db *gorm.DB, id uuid.UUID, theme string) (Entity, error) {
 	var e Entity
 	if err := db.Where("id = ?", id).First(&e).Error; err != nil {

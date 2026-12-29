@@ -1,6 +1,7 @@
 package preference
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,4 +50,22 @@ func (r *UpdateRequest) SetID(id string) error {
 	var err error
 	r.Id, err = uuid.Parse(id)
 	return err
+}
+
+// SetToOneReferenceID reads the `activeHousehold` to-one relationship, the
+// alternative to the active_household_id attribute. An empty ID is not a request
+// to clear the household, so it leaves the field as it was.
+func (r *UpdateRequest) SetToOneReferenceID(name, ID string) error {
+	if name != "activeHousehold" || ID == "" {
+		return nil
+	}
+	id, err := uuid.Parse(ID)
+	if err != nil {
+		return err
+	}
+	if r.ActiveHouseholdId != nil && *r.ActiveHouseholdId != id {
+		return errors.New("activeHousehold relationship and active_household_id attribute differ")
+	}
+	r.ActiveHouseholdId = &id
+	return nil
 }

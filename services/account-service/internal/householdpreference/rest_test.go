@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -292,4 +293,44 @@ func doGet(t *testing.T, h http.Handler) jsonapiSliceDoc {
 		t.Fatalf("get unmarshal: %v body=%s", err, w.Body.String())
 	}
 	return doc
+}
+
+func TestPatchIsScopedToTheCallersRow(t *testing.T) {
+	routes := []struct{ name, suffix, body string }{
+		{"default dashboard", "", `{"data":{"type":"householdPreferences","id":"%s","attributes":{"defaultDashboardId":"` + uuid.New().String() + `"}}}`},
+		{"kiosk seeded", "/kiosk-seeded", `{"value":true}`},
+	}
+	for _, rt := range routes {
+		for _, owner := range []string{"own", "another user", "another tenant"} {
+			t.Run(rt.name+" "+owner, func(t *testing.T) {
+				db := setupTestDB(t)
+				tid, uid, hid := uuid.New(), uuid.New(), uuid.New()
+				rowTenant, rowUser, want := tid, uid, http.StatusOK
+				switch owner {
+				case "another user":
+					rowUser, want = uuid.New(), http.StatusNotFound
+				case "another tenant":
+					rowTenant, want = uuid.New(), http.StatusNotFound
+				}
+				rowID := doGet(t, newTestServer(t, db, tenantctx.New(rowTenant, hid, rowUser))).Data[0].ID
+
+				body := strings.Replace(rt.body, "%s", rowID, 1)
+				req := httptest.NewRequest(http.MethodPatch, "/api/v1/household-preferences/"+rowID+rt.suffix, strings.NewReader(body))
+				w := httptest.NewRecorder()
+				newTestServer(t, db, tenantctx.New(tid, hid, uid)).ServeHTTP(w, req)
+				if w.Code != want {
+					t.Fatalf("status %d, want %d: %s", w.Code, want, w.Body.String())
+				}
+
+				var got Entity
+				if err := db.Where("id = ?", rowID).First(&got).Error; err != nil {
+					t.Fatalf("read back: %v", err)
+				}
+				changed := got.DefaultDashboardId != nil || got.KioskDashboardSeeded
+				if changed != (want == http.StatusOK) {
+					t.Errorf("row changed = %v, want %v", changed, want == http.StatusOK)
+				}
+			})
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"sync"
@@ -33,11 +34,40 @@ type PurgeResult struct {
 	DryRun  bool
 }
 
+// RunScope is what a caller may see in the run history: the runs of their active
+// household and their own. A uuid.Nil field matches nothing.
+type RunScope struct {
+	HouseholdID uuid.UUID
+	UserID      uuid.UUID
+}
+
+func (s RunScope) matches(kind, scopeID string) bool {
+	var want uuid.UUID
+	switch sharedretention.ScopeKind(kind) {
+	case sharedretention.ScopeHousehold:
+		want = s.HouseholdID
+	case sharedretention.ScopeUser:
+		want = s.UserID
+	}
+	if want == uuid.Nil {
+		return false
+	}
+	got, err := uuid.Parse(scopeID)
+	return err == nil && got == want
+}
+
+const (
+	defaultRunLimit = 20
+	// maxRunLimit is the reaper services' own cap on the runs endpoint. It also
+	// caps what a caller can ask for.
+	maxRunLimit = 100
+)
+
 // Fanout forwards purge requests and aggregates run lookups across the
 // reaper-owning services.
 type Fanout interface {
 	Purge(ctx context.Context, tenantID uuid.UUID, scope sharedretention.ScopeKind, scopeID uuid.UUID, cat sharedretention.Category, dryRun bool) (PurgeResult, error)
-	ListRuns(ctx context.Context, tenantID uuid.UUID, category, trigger, limit string) ([]RunRest, error)
+	ListRuns(ctx context.Context, tenantID uuid.UUID, scope RunScope, category, trigger, limit string) ([]RunRest, error)
 }
 
 // HTTPFanout is the production Fanout backed by HTTP calls. ServiceURLs maps
@@ -180,17 +210,24 @@ type internalRunsList struct {
 	Runs []internalRunResp `json:"runs"`
 }
 
-func (f *HTTPFanout) ListRuns(ctx context.Context, tenantID uuid.UUID, category, trigger, limit string) ([]RunRest, error) {
-	// The user-facing limit caps the merged result. Each per-service call uses
-	// the same value as an upper bound on its payload — the aggregator must
-	// still trim, since N services can each return up to `limit` runs.
-	n := 20
-	if limit != "" {
-		if v, err := strconv.Atoi(limit); err == nil && v > 0 {
-			n = v
-		}
+// ListRuns merges the newest runs in scope from every reaper service. Each
+// service is asked for maxRunLimit runs because the filtering happens here; the
+// caller's limit applies to the filtered result.
+func (f *HTTPFanout) ListRuns(ctx context.Context, tenantID uuid.UUID, scope RunScope, category, trigger, limit string) ([]RunRest, error) {
+	n := defaultRunLimit
+	if v, err := strconv.Atoi(limit); err == nil && v > 0 {
+		n = min(v, maxRunLimit)
 	}
-	limit = strconv.Itoa(n)
+	query := url.Values{}
+	query.Set("tenant_id", tenantID.String())
+	query.Set("limit", strconv.Itoa(maxRunLimit))
+	if category != "" {
+		query.Set("category", category)
+	}
+	if trigger != "" {
+		query.Set("trigger", trigger)
+	}
+	encoded := query.Encode()
 	results := make([]RunRest, 0)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -203,15 +240,7 @@ func (f *HTTPFanout) ListRuns(ctx context.Context, tenantID uuid.UUID, category,
 		wg.Add(1)
 		go func(svc, base string) {
 			defer wg.Done()
-			url := fmt.Sprintf("%s/internal/retention/runs?tenant_id=%s&limit=%s",
-				base, tenantID, limit)
-			if category != "" {
-				url += "&category=" + category
-			}
-			if trigger != "" {
-				url += "&trigger=" + trigger
-			}
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/internal/retention/runs?"+encoded, nil)
 			if err != nil {
 				return
 			}
@@ -234,6 +263,9 @@ func (f *HTTPFanout) ListRuns(ctx context.Context, tenantID uuid.UUID, category,
 			mu.Lock()
 			defer mu.Unlock()
 			for _, r := range body.Runs {
+				if !scope.matches(r.ScopeKind, r.ScopeId) {
+					continue
+				}
 				rid, err := uuid.Parse(r.RunId)
 				if err != nil {
 					f.Logger.WithError(err).WithField("run_id", r.RunId).Warn("retention: skipping run with invalid id")

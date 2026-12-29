@@ -224,8 +224,17 @@ func purgeHandler(db *gorm.DB, fan Fanout) server.InputHandler[PurgeRequest] {
 			var scopeID uuid.UUID
 			if scopeKind == sharedretention.ScopeHousehold {
 				scopeID = t.HouseholdId()
+				if scopeID == uuid.Nil {
+					server.WriteError(w, http.StatusForbidden, "Forbidden", "household admin role required")
+					return
+				}
 				ok, err := proc.IsHouseholdAdmin(t.Id(), scopeID, t.UserId())
-				if err != nil || !ok {
+				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+					d.Logger().WithError(err).Error("retention: membership lookup failed")
+					server.WriteError(w, http.StatusInternalServerError, "Error", "")
+					return
+				}
+				if !ok {
 					server.WriteError(w, http.StatusForbidden, "Forbidden", "household admin role required")
 					return
 				}
@@ -270,7 +279,8 @@ func listRunsHandler(db *gorm.DB, fan Fanout) server.GetHandler {
 		return func(w http.ResponseWriter, r *http.Request) {
 			t := tenantctx.MustFromContext(r.Context())
 			q := r.URL.Query()
-			runs, err := fan.ListRuns(r.Context(), t.Id(), q.Get("category"), q.Get("trigger"), q.Get("limit"))
+			scope := RunScope{HouseholdID: t.HouseholdId(), UserID: t.UserId()}
+			runs, err := fan.ListRuns(r.Context(), t.Id(), scope, q.Get("category"), q.Get("trigger"), q.Get("limit"))
 			if err != nil {
 				d.Logger().WithError(err).Error("retention: list runs failed")
 				server.WriteError(w, http.StatusInternalServerError, "Error", "")

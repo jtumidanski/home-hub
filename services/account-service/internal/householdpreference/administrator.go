@@ -23,11 +23,11 @@ func insert(db *gorm.DB, tenantID, userID, householdID uuid.UUID) (Entity, error
 	return e, nil
 }
 
-// markKioskSeeded sets kiosk_dashboard_seeded = TRUE for the row with the
+// markKioskSeeded sets kiosk_dashboard_seeded = TRUE for the user's row with the
 // given id. The flag is write-once-true; this is intentionally idempotent.
-func markKioskSeeded(db *gorm.DB, id uuid.UUID) (Entity, error) {
+func markKioskSeeded(db *gorm.DB, id, userID uuid.UUID) (Entity, error) {
 	now := time.Now().UTC()
-	res := db.Model(&Entity{}).Where("id = ?", id).Updates(map[string]any{
+	res := db.Model(&Entity{}).Where("id = ? AND user_id = ?", id, userID).Updates(map[string]any{
 		"kiosk_dashboard_seeded": true,
 		"updated_at":             now,
 	})
@@ -38,7 +38,7 @@ func markKioskSeeded(db *gorm.DB, id uuid.UUID) (Entity, error) {
 		return Entity{}, gorm.ErrRecordNotFound
 	}
 	var e Entity
-	if err := db.Where("id = ?", id).First(&e).Error; err != nil {
+	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&e).Error; err != nil {
 		return Entity{}, err
 	}
 	return e, nil
@@ -48,7 +48,7 @@ func markKioskSeeded(db *gorm.DB, id uuid.UUID) (Entity, error) {
 // tenant callback can inject WHERE tenant_id = ? automatically. The map-form
 // of Updates writes every key in the map, including nil values as SQL NULL,
 // which preserves the "clear the field on nil" semantics.
-func updateFields(db *gorm.DB, id uuid.UUID, defaultDashboardID *uuid.UUID) (Entity, error) {
+func updateFields(db *gorm.DB, id, userID uuid.UUID, defaultDashboardID *uuid.UUID) (Entity, error) {
 	now := time.Now().UTC()
 	var dd interface{}
 	if defaultDashboardID != nil {
@@ -56,7 +56,7 @@ func updateFields(db *gorm.DB, id uuid.UUID, defaultDashboardID *uuid.UUID) (Ent
 	} else {
 		dd = gorm.Expr("NULL")
 	}
-	res := db.Model(&Entity{}).Where("id = ?", id).Updates(map[string]any{
+	res := db.Model(&Entity{}).Where("id = ? AND user_id = ?", id, userID).Updates(map[string]any{
 		"default_dashboard_id": dd,
 		"updated_at":           now,
 	})
@@ -67,7 +67,7 @@ func updateFields(db *gorm.DB, id uuid.UUID, defaultDashboardID *uuid.UUID) (Ent
 		return Entity{}, gorm.ErrRecordNotFound
 	}
 	var e Entity
-	if err := db.Where("id = ?", id).First(&e).Error; err != nil {
+	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&e).Error; err != nil {
 		return Entity{}, err
 	}
 	return e, nil

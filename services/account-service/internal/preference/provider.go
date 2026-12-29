@@ -21,6 +21,13 @@ func getByID(id uuid.UUID) database.EntityProvider[Entity] {
 	})
 }
 
+// getOwn returns the preference only if it belongs to the user in the tenant.
+func getOwn(id, tenantID, userID uuid.UUID) database.EntityProvider[Entity] {
+	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
+		return db.Where("id = ? AND tenant_id = ? AND user_id = ?", id, tenantID, userID)
+	})
+}
+
 // getByTenantAndUser names the tenant explicitly: rows are unique per tenant and
 // user, and callers may run with tenant filtering off.
 func getByTenantAndUser(tenantID, userID uuid.UUID) database.EntityProvider[Entity] {

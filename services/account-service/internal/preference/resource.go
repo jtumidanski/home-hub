@@ -55,34 +55,20 @@ func updateHandler(db *gorm.DB) server.InputHandler[UpdateRequest] {
 					return
 				}
 
+				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				var m Model
-				var err error
-
-				if input.Theme != nil {
-					m, err = proc.UpdateTheme(id, *input.Theme)
-					if err != nil {
-						if errors.Is(err, gorm.ErrRecordNotFound) {
-							server.WriteError(w, http.StatusNotFound, "Not Found", "")
-							return
-						}
-						d.Logger().WithError(err).Error("Failed to update theme")
+				m, err := proc.Update(t.Id(), t.UserId(), id, input.Theme, input.ActiveHouseholdId)
+				if err != nil {
+					switch {
+					case errors.Is(err, gorm.ErrRecordNotFound):
+						server.WriteError(w, http.StatusNotFound, "Not Found", "")
+					case errors.Is(err, ErrHouseholdForbidden):
+						server.WriteError(w, http.StatusForbidden, "Forbidden", "")
+					default:
+						d.Logger().WithError(err).Error("Failed to update preference")
 						server.WriteError(w, http.StatusInternalServerError, "Update Failed", "")
-						return
 					}
-				}
-
-				if input.ActiveHouseholdId != nil {
-					m, err = proc.SetActiveHousehold(id, *input.ActiveHouseholdId)
-					if err != nil {
-						if errors.Is(err, gorm.ErrRecordNotFound) {
-							server.WriteError(w, http.StatusNotFound, "Not Found", "")
-							return
-						}
-						d.Logger().WithError(err).Error("Failed to set active household")
-						server.WriteError(w, http.StatusInternalServerError, "Update Failed", "")
-						return
-					}
+					return
 				}
 
 				rest, err := Transform(m)
