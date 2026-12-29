@@ -29,6 +29,15 @@ var marked = map[string]map[string]any{
 	"add_ingredient_alias": {"name": "NAME-MARKER"},
 	"create_category":      {"name": "NAME-MARKER"},
 	"update_category":      {"name": "NAME-MARKER"},
+
+	"create_meal_plan":      {"name": "NAME-MARKER"},
+	"update_meal_plan":      {"name": "NAME-MARKER"},
+	"add_meal_plan_item":    {"notes": "NOTES-MARKER"},
+	"update_meal_plan_item": {"notes": "NOTES-MARKER"},
+	"create_shopping_list":  {"name": "NAME-MARKER"},
+	"rename_shopping_list":  {"name": "NAME-MARKER"},
+	"add_shopping_items":    {"items": []any{map[string]any{"name": "NAME-MARKER", "quantity": "QUANTITY-MARKER"}}},
+	"update_shopping_item":  {"name": "NAME-MARKER", "quantity": "QUANTITY-MARKER"},
 }
 
 // wantTargets is what each write tool logs for its row in writeCases, whose
@@ -50,11 +59,29 @@ var wantTargets = map[string]tools.Targets{
 	"create_category":           {"category_id": id1},
 	"update_category":           {"category_id": id1},
 	"delete_category":           {"category_id": id1},
+
+	"create_meal_plan":                  {"plan_id": id1},
+	"update_meal_plan":                  {"plan_id": id1},
+	"duplicate_meal_plan":               {"source_plan_id": id2, "plan_id": id1},
+	"set_meal_plan_lock":                {"plan_id": id1},
+	"add_meal_plan_item":                {"plan_id": id2, "recipe_id": id1, "item_id": id1},
+	"update_meal_plan_item":             {"plan_id": id2, "item_id": id1},
+	"remove_meal_plan_item":             {"plan_id": id2, "item_id": id1},
+	"create_shopping_list":              {"list_id": id1},
+	"rename_shopping_list":              {"list_id": id1},
+	"set_shopping_list_archived":        {"list_id": id1},
+	"delete_shopping_list":              {"list_id": id1},
+	"add_shopping_items":                {"list_id": id2, "item_ids": []string{id1}},
+	"update_shopping_item":              {"list_id": id2, "item_id": id1},
+	"check_shopping_item":               {"list_id": id2, "item_id": id1},
+	"uncheck_all_shopping_items":        {"list_id": id1},
+	"remove_shopping_item":              {"list_id": id2, "item_id": id1},
+	"import_meal_plan_to_shopping_list": {"list_id": id2, "plan_id": id1},
 }
 
 func TestWriteLog_FieldsAndNoContent(t *testing.T) {
 	cases := map[string]writeCase{}
-	for _, tc := range writeCases() {
+	for _, tc := range append(writeCases(), planShoppingCases()...) {
 		if _, ok := cases[tc.tool]; !ok {
 			cases[tc.tool] = tc // the first row of each tool
 		}
@@ -111,6 +138,10 @@ func TestWriteLog_FieldsAndNoContent(t *testing.T) {
 			}
 			slices.Sort(keys)
 			want := []string{"duration_ms", "household_id", "key_id", "outcome", "request_id", "targets", "tenant_id", "tool", "user_id"}
+			if tc.tool == "add_shopping_items" {
+				want = append(want, "attempted", "succeeded")
+				slices.Sort(want)
+			}
 			if !slices.Equal(keys, want) {
 				t.Errorf("fields = %v", keys)
 			}

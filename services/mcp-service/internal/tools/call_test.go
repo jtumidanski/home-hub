@@ -376,3 +376,22 @@ func TestPanicBecomesGenericError(t *testing.T) {
 		t.Fatal("no panic entry")
 	}
 }
+
+// A call whose context is done sends nothing. API is nil, so a request would
+// panic.
+func TestAddShoppingItemsStopsWhenContextIsDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	out, err := addShoppingItems(ctx, Deps{}, addShoppingItemsInput{
+		ListID: targetID, Items: []newShoppingItem{{Name: "Milk"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := out.(partialResult).output.(addItemsOutput)
+	if result.Attempted != 0 || result.Results[0].Status != statusNotAttempted {
+		t.Errorf("result = %+v", result)
+	}
+}

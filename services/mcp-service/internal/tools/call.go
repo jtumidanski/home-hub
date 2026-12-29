@@ -21,6 +21,16 @@ var (
 	errBadPayload = errors.New("unexpected response shape")
 )
 
+// partialResult is what the handler of a tool that makes several writes
+// returns, so that the call can partly succeed. A nil error goes with it.
+type partialResult struct {
+	output  any
+	outcome string        // ok, error or partial
+	fields  logrus.Fields // added to the write log
+	isError bool          // the call is a tool error whose text is output
+	failure error         // a failed request to warn about, or nil
+}
+
 // wrap puts the steps every tool call takes around h: access check, rate
 // limit, handler, error mapping and, for a write, the log.
 func wrap[In any](d Def, deps Deps, h func(context.Context, Deps, In) (any, error), targets func(In, any) Targets) mcp.ToolHandlerFor[In, any] {
@@ -48,6 +58,10 @@ func wrap[In any](d Def, deps Deps, h func(context.Context, Deps, In) (any, erro
 		}
 
 		out, err := recovered(ctx, d.Name, requestID, deps, h, in)
+		partial, isPartial := out.(partialResult)
+		if isPartial {
+			out = partial.output
+		}
 		var result *mcp.CallToolResult
 		if err == nil {
 			result, err = textResult(out)
@@ -56,14 +70,25 @@ func wrap[In any](d Def, deps Deps, h func(context.Context, Deps, In) (any, erro
 			out = nil
 		}
 
-		logDownstreamFailure(deps, d.Name, requestID, principal.KeyID.String(), err)
+		if isPartial && result != nil {
+			result.IsError = partial.isError
+		}
+
+		failure := err
+		if failure == nil {
+			failure = partial.failure
+		}
+		logDownstreamFailure(deps, d.Name, requestID, principal.KeyID.String(), failure)
 		if d.Write {
 			outcome := "ok"
-			if err != nil {
+			switch {
+			case err != nil:
 				outcome = "error"
+			case isPartial:
+				outcome = partial.outcome
 			}
 			ids := targetsOf(deps, d.Name, requestID, targets, in, out)
-			logWrite(ctx, deps, d, ids, outcome, deps.now().Sub(start))
+			logWrite(ctx, deps, d, ids, outcome, partial.fields, deps.now().Sub(start))
 		}
 
 		if err != nil {

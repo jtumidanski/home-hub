@@ -13,11 +13,12 @@ import (
 )
 
 // logWrite records one call of a write tool. outcome is ok, error or partial.
-// Only the IDs in t are logged, never other content.
-func logWrite(ctx context.Context, d Deps, def Def, t Targets, outcome string, dur time.Duration) {
+// Only the IDs in t are logged, never other content. extra, which may be nil,
+// holds the counts of a tool that makes several writes.
+func logWrite(ctx context.Context, d Deps, def Def, t Targets, outcome string, extra logrus.Fields, dur time.Duration) {
 	requestID, _ := logging.FieldsFromContext(ctx)["request_id"].(string)
 	principal, _ := authn.FromContext(ctx)
-	d.Log.WithFields(logrus.Fields{
+	d.Log.WithFields(extra).WithFields(logrus.Fields{
 		"request_id":   requestID,
 		"key_id":       principal.KeyID.String(),
 		"user_id":      principal.UserID.String(),

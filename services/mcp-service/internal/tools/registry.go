@@ -78,6 +78,8 @@ func All() []Def {
 		recipeWriteTools(),
 		ingredientWriteTools(),
 		categoryWriteTools(),
+		planWriteTools(),
+		shoppingWriteTools(),
 	)
 }
 

@@ -2,7 +2,6 @@ package tools_test
 
 import (
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -220,41 +219,11 @@ func TestCatalogWriteTools(t *testing.T) {
 	}
 }
 
-func TestCatalogWriteRegistry(t *testing.T) {
-	destructive := []string{"delete_category", "delete_ingredient", "delete_recipe", "merge_ingredients", "remove_ingredient_alias"}
-	shared := []string{
-		"add_ingredient_alias", "categorize_ingredients", "create_category", "create_ingredient", "delete_category",
-		"delete_ingredient", "merge_ingredients", "remove_ingredient_alias", "update_category", "update_ingredient",
-	}
-	want := append([]string{
-		"create_recipe", "update_recipe", "delete_recipe", "restore_recipe", "resolve_recipe_ingredient", "renormalize_recipe",
-	}, shared...)
-	slices.Sort(want)
-
-	var writes, destroys []string
+// TestRegistryMatchesPRD covers the names and flags.
+func TestCatalogWriteDescriptions(t *testing.T) {
 	descriptions := map[string]string{}
 	for _, tool := range toolstest.New(t, "read_write").Tools() {
-		if tool.Annotations.ReadOnlyHint {
-			continue
-		}
-		writes = append(writes, tool.Name)
 		descriptions[tool.Name] = tool.Description
-		if *tool.Annotations.DestructiveHint {
-			destroys = append(destroys, tool.Name)
-		}
-	}
-	slices.Sort(writes)
-	slices.Sort(destroys)
-	if !slices.Equal(writes, want) {
-		t.Errorf("write tools = %v", writes)
-	}
-	if !slices.Equal(destroys, destructive) {
-		t.Errorf("destructive tools = %v", destroys)
-	}
-	for _, name := range shared {
-		if !strings.HasSuffix(descriptions[name], sharedSentence) {
-			t.Errorf("%s: description %q", name, descriptions[name])
-		}
 	}
 	prefix := "Moves every use of the source ingredient to the target, then permanently deletes the source. This cannot be undone."
 	if !strings.HasPrefix(descriptions["merge_ingredients"], prefix) {

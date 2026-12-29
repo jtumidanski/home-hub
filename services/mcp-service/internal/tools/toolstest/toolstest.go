@@ -52,6 +52,7 @@ type Harness struct {
 
 	mu       sync.Mutex
 	routes   map[string]response // by service, method and path
+	funcs    map[string]func(RecordedRequest) (int, string)
 	requests []RecordedRequest
 	now      time.Time // zero means the real clock
 }
@@ -64,6 +65,7 @@ func New(t testing.TB, accessLevel string) *Harness {
 		t:      t,
 		hook:   hook,
 		routes: map[string]response{},
+		funcs:  map[string]func(RecordedRequest) (int, string){},
 		Principal: authn.Principal{
 			Token: "toolstest-jwt", KeyID: uuid.New(), UserID: uuid.New(),
 			TenantID: uuid.New(), HouseholdID: uuid.New(), AccessLevel: accessLevel,
@@ -117,13 +119,18 @@ func (h *Harness) fake(service string) string {
 			h.t.Errorf("%s: read body: %v", service, err)
 		}
 		h.mu.Lock()
-		h.requests = append(h.requests, RecordedRequest{
+		recorded := RecordedRequest{
 			Service: service, Method: r.Method, Path: r.URL.Path,
 			Query: r.URL.Query(), Header: r.Header.Clone(), Body: string(body),
-		})
+		}
+		h.requests = append(h.requests, recorded)
 		res, ok := h.routes[service+" "+r.Method+" "+r.URL.Path]
+		respond := h.funcs[service+" "+r.Method+" "+r.URL.Path]
 		h.mu.Unlock()
-		if !ok {
+		if respond != nil {
+			// Called unlocked, so that it can use the harness.
+			res.status, res.body = respond(recorded)
+		} else if !ok {
 			h.t.Errorf("unexpected request to %s: %s %s", service, r.Method, r.URL.Path)
 			res = response{status: http.StatusInternalServerError}
 		}
@@ -141,6 +148,13 @@ func (h *Harness) Handle(service, methodAndPath string, status int, body string)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.routes[service+" "+methodAndPath] = response{status: status, body: body}
+}
+
+// HandleFunc is Handle with a reply chosen for each request.
+func (h *Harness) HandleFunc(service, methodAndPath string, respond func(RecordedRequest) (status int, body string)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.funcs[service+" "+methodAndPath] = respond
 }
 
 // SetNow fixes the clock of the tools.
@@ -174,6 +188,12 @@ func (h *Harness) Call(name string, args map[string]any) (text string, isError b
 		h.t.Fatalf("call %s: content is %T", name, res.Content[0])
 	}
 	return content.Text, res.IsError
+}
+
+// CallRaw calls a tool and returns what the client got, for a call that may be
+// refused by the protocol.
+func (h *Harness) CallRaw(name string, args map[string]any) (*mcp.CallToolResult, error) {
+	return h.session.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
 }
 
 // Tools lists the tools the key sees.
