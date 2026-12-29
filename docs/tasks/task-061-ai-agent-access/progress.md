@@ -218,3 +218,13 @@ Task 21: complete (commits ffcf168..064ad63)
 Note: for Task 22, `.superpowers/sdd/plan/task-22-brief.md` is generated with a `### Files` heading but has no patterns or constraints yet. Append them as in `task-21-brief.md`, together with every ledger line marked "deferred to Task 22" (Tasks 5, 6, 9, 10, 15) and the Task 22 note above. The plan's constraint about `LegacyMiddleware` is obsolete; commit trailers name Sonnet 5.6 (ruling in Task 1).
 Note: `tools/verify.sh --quick` skips the frontend legs, so Tasks 19 and 20 are covered so far only by the implementers' full `npm test`, `tsc -b` and `eslint` runs. The flagless run at branch end covers them.
 Handoff after Task 21 (3 tasks completed this session, context~160k)
+Agent: Task 22 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=15afbe5
+Agent: Task 22 type=task-reviewer model=sonnet verdict=CHANGES_REQUIRED caused-fix=yes
+Ruling: a pre-existing tenant without households needs no backfill and no operator step; its user creates a new tenant through onboarding, as prd.md:275 says — no cost.
+Ruling: three `ACCOUNT_BASE_URL` hits stay (tracker and workout config tests, `routing_test.sh`), although Task 22 expects none — they assert that the old name is unused — no cost.
+Agent: Task 22 type=task-implementer model=sonnet status=DONE commit=2afdc18
+Agent: Task 22 type=task-reviewer model=sonnet verdict=APPROVED caused-fix=no
+Task 22: fix round 1/5 (3 addressed, 0 open; commits 15afbe5..2afdc18)
+Task 22: gate PASS (064ad63..15afbe5, --quick). last-gated-commit 15afbe5; the fix commit is docs only and is covered by the flagless run
+Task 22: minor (deferred): rollout.md "Record the current images" overwrites its file on a second run; it should say to run it once
+Task 22: complete (commits 44ae0bd..2afdc18)
