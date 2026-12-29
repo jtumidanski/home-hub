@@ -22,6 +22,10 @@ func newMCPServer() *mcp.Server {
 	return mcp.NewServer(
 		&mcp.Implementation{Name: "home-hub", Version: "1.0.0"},
 		&mcp.ServerOptions{
+			// By default the SDK advertises tools.listChanged, which lets
+			// subscriptions/listen hold a stream open forever, and logging,
+			// which no tool uses.
+			Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 			// The tool list varies by key, and the SDK's default is public.
 			SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
 				c.CacheScope = "private"

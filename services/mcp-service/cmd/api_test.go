@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -227,5 +228,46 @@ func TestRevocationTakesEffectWithinASession(t *testing.T) {
 
 	if got, err := callProbe(session); err == nil {
 		t.Fatalf("revoked key still served: %q", got)
+	}
+}
+
+// A listen that the server honors never ends: it would hold a connection open
+// past the write timeout and past revocation of its key.
+func TestListenStreamCompletes(t *testing.T) {
+	url := startService(t, newFakeExchanger())
+	body := `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{` +
+		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",` +
+		`"io.modelcontextprotocol/clientInfo":{"name":"test","version":"1.0.0"},` +
+		`"io.modelcontextprotocol/clientCapabilities":{}},` +
+		`"notifications":{"toolsListChanged":true,"promptsListChanged":true,` +
+		`"resourcesListChanged":true,"resourceSubscriptions":["file:///x"]}}}`
+
+	for name, key := range map[string]string{"read key": readKey, "read write key": writeKey} {
+		t.Run(name, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+key)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			req.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+			req.Header.Set("Mcp-Method", "subscriptions/listen")
+			resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+
+			got, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatalf("stream did not complete: %v; read %s", err, got)
+			}
+			// The result, which follows the acknowledgement, proves the request
+			// was served rather than refused.
+			if resp.StatusCode != http.StatusOK || !strings.Contains(string(got), `"result":`) {
+				t.Fatalf("status = %d, body = %s", resp.StatusCode, got)
+			}
+		})
 	}
 }

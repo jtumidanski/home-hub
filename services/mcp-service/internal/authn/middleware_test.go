@@ -281,3 +281,30 @@ func TestContextRoundTrip(t *testing.T) {
 		t.Fatalf("got %v, %v", got, ok)
 	}
 }
+
+func TestMiddlewareDropsTheKeyAfterAuthentication(t *testing.T) {
+	ex := &stubExchanger{principal: testPrincipal()}
+	var inner http.Header
+	var principal Principal
+	h := Middleware(discardLogger(), ex, nil)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		inner = r.Header
+		principal, _ = FromContext(r.Context())
+	}))
+	req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+	req.Header.Set("Authorization", "Bearer "+testKey)
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	if inner == nil || principal != ex.principal {
+		t.Fatalf("reached = %v, principal = %v", inner != nil, principal)
+	}
+	if len(inner.Values("Authorization")) != 0 {
+		t.Error("inner handler sees the Authorization header")
+	}
+	if inner.Get("Content-Type") != "application/json" {
+		t.Error("other headers were not passed on")
+	}
+	if len(req.Header.Values("Authorization")) != 1 {
+		t.Error("the caller's request was modified")
+	}
+}

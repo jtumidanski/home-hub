@@ -27,6 +27,7 @@ var keyPattern = regexp.MustCompile(`^hh_[0-9a-f]{64}$`)
 // with an Origin header must name one of allowedOrigins exactly.
 //
 // The key is exchanged on every request, so revocation takes effect at once.
+// The request passed on has no Authorization header.
 // Rejections are logged with a reason and never with a header value.
 func Middleware(l *logrus.Logger, ex Exchanger, allowedOrigins []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -60,7 +61,11 @@ func Middleware(l *logrus.Logger, ex Exchanger, allowedOrigins []string) func(ht
 				return
 			}
 
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), principal)))
+			// The SDK hands request headers to tool handlers, so the key stops
+			// here. Clone leaves the caller's header map untouched.
+			authenticated := r.Clone(WithPrincipal(r.Context(), principal))
+			authenticated.Header.Del("Authorization")
+			next.ServeHTTP(w, authenticated)
 		})
 	}
 }
