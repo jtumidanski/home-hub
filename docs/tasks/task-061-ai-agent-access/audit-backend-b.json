@@ -1,0 +1,913 @@
+{
+  "service": "shard-b (recipe, shopping, productivity, package, calendar, category, dashboard, sports, tracker, weather, workout)",
+  "path": "services/",
+  "date": "2026-12-29",
+  "build": "pass",
+  "testPackagesPassed": 79,
+  "testPackagesFailed": 0,
+  "testsPassed": 79,
+  "testsFailed": 0,
+  "overallStatus": "needs-work",
+  "prBlocking": false,
+  "domains": [
+    {
+      "name": "recipe-service/ingredient",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/builder.go:29"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/entity.go:50"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/entity.go:70"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/rest.go:181"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/rest.go:173"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/processor.go:30"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go:53"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go:32"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/processor_integration_test.go:25"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/provider.go:15"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go:53"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go:53"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/ingredient/provider.go:134 reassignCanonical is a write defined in provider.go; pre-existing (branch added the tenant argument)"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/resource.go:180"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/rest.go:21"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/rest.go:93"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/ingredient/builder_test.go:82"
+        }
+      ]
+    },
+    {
+      "name": "recipe-service/normalization",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/builder.go:28"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/entity.go:32"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/entity.go:55"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/rest.go:45"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/rest.go:79"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/processor.go:35"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go:45"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go:23"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/processor_integration_test.go:27"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go:45"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go:45"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/resource.go:49"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/rest.go:20"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/rest.go:28"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/normalization/processor_integration_test.go:36"
+        }
+      ]
+    },
+    {
+      "name": "recipe-service/plan",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/builder.go:25"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/entity.go:42"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/entity.go:28"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/rest.go:60"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/rest.go:88"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/processor.go:37"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/resource.go:101"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/resource.go:76"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/processor_integration_test.go:34"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/provider.go:13"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/plan/resource.go:308 and :321 handler orchestrates Duplicate then CopyItems (cross-domain into planitem) and drops the copy error; pre-existing"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/plan/resource.go:31 calls provider getByID; :55 queries GORM directly from resource.go; pre-existing (lines edited for context)"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/plan/resource.go:361 every ConsolidateIngredients error returns 404; pre-existing"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/rest.go:20"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/rest.go:97"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/plan/builder_test.go:20"
+        }
+      ]
+    },
+    {
+      "name": "recipe-service/planitem",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/builder.go:31"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/entity.go:46"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/entity.go:30"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/planitem/resource.go:27 Transform is in resource.go, not rest.go (handlers live in rest.go:35); pre-existing"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/planitem/resource.go:42 TransformSlice is in resource.go, not rest.go; pre-existing"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/processor.go:24"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/rest.go:67"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/rest.go:172"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/rest.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/processor_integration_test.go:25"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/rest.go:67"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/rest.go:67"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "fail",
+          "evidence": "services/recipe-service/internal/planitem/rest.go:41 any GetPlan error returns 404, including database faults; pre-existing"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/resource.go:23"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/resource.go:51"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/planitem/builder_test.go:13"
+        }
+      ]
+    },
+    {
+      "name": "recipe-service/recipe",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/builder.go:32"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/entity.go:50"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/entity.go:72"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/rest.go:94"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/rest.go:111"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/processor.go:58"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go:50"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go:30"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/processor_integration_test.go:28"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/provider.go:14"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go:50"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go:50"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/administrator.go:11"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/resource.go:224"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/rest.go:33"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/rest.go:179"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/recipe-service/internal/recipe/builder_test.go:20"
+        }
+      ]
+    },
+    {
+      "name": "shopping-service/item",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/builder.go:37"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/entity.go:36"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/entity.go:58"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/rest.go:115"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/rest.go:167"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/processor.go:21"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:71"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:45"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/processor_test.go:23"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:328"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:71"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:338"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/rest.go:29"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/rest.go:58"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/item/builder_test.go:19"
+        }
+      ]
+    },
+    {
+      "name": "shopping-service/list",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/builder.go:27"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity() method",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/entity.go:28"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make(Entity) function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/entity.go:42"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/rest.go:114"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/rest.go:145"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor accepts FieldLogger",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/processor.go:34"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:71"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:38"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go: no discarded Transform error (grep)"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/processor_test.go:29"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Providers use lazy evaluation",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv() in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:71"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:71"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No direct entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list: no db.Create/Save/Delete in handlers (grep)"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go holds writes",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status mapping",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/resource.go:131"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface on REST models",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/rest.go:24"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/rest.go:28"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/shopping-service/internal/list/builder_test.go:13"
+        }
+      ]
+    }
+  ],
+  "blocking": [],
+  "preExistingFailures": [
+    "DOM-16 recipe-service/ingredient: services/recipe-service/internal/ingredient/provider.go:134 reassignCanonical is a write defined in provider.go; pre-existing (branch added the tenant argument)",
+    "DOM-13 recipe-service/plan: services/recipe-service/internal/plan/resource.go:308 and :321 handler orchestrates Duplicate then CopyItems (cross-domain into planitem) and drops the copy error; pre-existing",
+    "DOM-14 recipe-service/plan: services/recipe-service/internal/plan/resource.go:31 calls provider getByID; :55 queries GORM directly from resource.go; pre-existing (lines edited for context)",
+    "DOM-17 recipe-service/plan: services/recipe-service/internal/plan/resource.go:361 every ConsolidateIngredients error returns 404; pre-existing",
+    "DOM-04 recipe-service/planitem: services/recipe-service/internal/planitem/resource.go:27 Transform is in resource.go, not rest.go (handlers live in rest.go:35); pre-existing",
+    "DOM-05 recipe-service/planitem: services/recipe-service/internal/planitem/resource.go:42 TransformSlice is in resource.go, not rest.go; pre-existing",
+    "DOM-17 recipe-service/planitem: services/recipe-service/internal/planitem/rest.go:41 any GetPlan error returns 404, including database faults; pre-existing"
+  ],
+  "nonBlocking": [
+    "services/shopping-service/internal/list/provider.go:33 getItemCounts uses Table().Scan(), which no callback covers. Safe today: list IDs come from filtered queries (list/processor.go:55-64, :102 after findList).",
+    "services/recipe-service/internal/planner/provider.go:10 planner configs carry no owner columns. Writes follow a visible-recipe check (recipe/resource.go:202, :293); the read on a legacy foreign plan item is the Task 8 deferred minor, not blocking.",
+    "No test fails if database.WithHouseholdFilter() is removed from a service database.Connect call (services/recipe-service/cmd/main.go:38). Task 8 deferred minor, not blocking.",
+    "services/recipe-service/internal/ingredient/provider.go:22: manual tenant_id conditions are required (no-tenant context must not widen; db.Table is not filtered); not counted as a violation.",
+    "A browser request naming a tenant but no household matches no household rows on read, yet create handlers still write a nil household_id (e.g. services/productivity-service/internal/task/resource.go:75). Pre-existing, not a cross-household leak."
+  ]
+}

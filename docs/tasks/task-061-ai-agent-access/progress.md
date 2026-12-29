@@ -228,3 +228,21 @@ Task 22: fix round 1/5 (3 addressed, 0 open; commits 15afbe5..2afdc18)
 Task 22: gate PASS (064ad63..15afbe5, --quick). last-gated-commit 15afbe5; the fix commit is docs only and is covered by the flagless run
 Task 22: minor (deferred): rollout.md "Record the current images" overwrites its file on a second run; it should say to run it once
 Task 22: complete (commits 44ae0bd..2afdc18)
+Branch end: merge-main up-to-date
+Agent: branch end type=plan-adherence-reviewer (tasks 1-7) model=sonnet verdict=PASS caused-fix=yes
+Agent: branch end type=plan-adherence-reviewer (tasks 8-14) model=sonnet verdict=PASS caused-fix=no
+Agent: branch end type=plan-adherence-reviewer (tasks 15-22) model=sonnet verdict=PASS caused-fix=yes
+Agent: branch end type=backend-guidelines-reviewer (shared, account, auth, mcp) model=sonnet verdict=NEEDS-WORK (0 blocking) caused-fix=yes
+Agent: branch end type=backend-guidelines-reviewer (other services) model=sonnet verdict=NEEDS-WORK (0 blocking) caused-fix=no
+Agent: branch end type=frontend-guidelines-reviewer model=sonnet verdict=NEEDS-WORK (0 blocking) caused-fix=no
+Ruling: no off-plan commits exist, so no task-reviewer runs over them; every commit is in a ledgered task range or is ledger-only — no cost.
+Ruling: findings that predate the branch stay out of it, SEC-03 included (`sanitizeRedirect` accepts `/\host`, auth-service resource.go:230); they go into the PR body for the operator — separate follow-ups.
+Ruling: the empty-theme gap is fixed now (Task 6 step 3 was missed and the bad row breaks `/contexts/current` for its owner), together with the wrong button name in agent-access.md, the run-once note in rollout.md, DOM-10 in the apikey tests, and the lint failures from the flagless run — no cost.
+Ruling: sentence-case labels in the API keys section stay — the app mixes both styles — a string change if wrong.
+Branch end: verify FAIL
+Note: that run (7433c6f) failed gofumpt in account-service, mcp-service and shared/go/auth; it was stopped in the frontend leg because the fix commits made it stale.
+Agent: branch end type=task-implementer model=sonnet status=DONE commit=e8ffe11
+Agent: branch end type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Branch end: fix round 1/3 (7433c6f..e8ffe11)
+Branch end minor (deferred): the unused `UpdateTheme` can still write an empty theme; a row already stored with one stays unreadable until patched
+Branch end minor (deferred): if kubectl fails in the rollout image-recording step, an empty file remains and must be deleted before a rerun

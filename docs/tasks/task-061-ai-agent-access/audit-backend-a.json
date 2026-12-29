@@ -1,0 +1,1207 @@
+{
+  "service": "shard-a: shared, account-service, auth-service, mcp-service",
+  "path": "shared/, services/account-service, services/auth-service, services/mcp-service",
+  "date": "2026-12-29",
+  "build": "pass",
+  "testsPassed": 30,
+  "testsFailed": 0,
+  "testCountUnit": "packages",
+  "overallStatus": "fail",
+  "overallStatusNote": "Rubric status is fail only because of the pre-existing SEC-03. No introduced finding blocks the PR.",
+  "branchVerdict": "needs-work, not blocked",
+  "domains": [
+    {
+      "name": "services/auth-service/internal/apikey",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/model.go:62"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/entity.go:37"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/rest.go:38"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/rest.go:54"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/processor.go:1"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go:24: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "fail",
+          "evidence": "services/auth-service/internal/apikey/exchange.go:124: internal POST exchange uses router.Handle, not RegisterInputHandler (introduced; plain JSON body required by design 6.2)"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go:24: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "fail",
+          "evidence": "services/auth-service/internal/apikey/processor_test.go:28: setupTestDB never calls database.RegisterTenantCallbacks (introduced)"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/provider.go:14"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go:24"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go:24"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/resource.go:24"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/rest.go:32"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/apikey/exchange_test.go:212"
+        }
+      ]
+    },
+    {
+      "name": "services/auth-service/internal/user",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/model.go:33"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/entity.go:44"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/rest.go:36"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/rest.go:71"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/processor.go:1"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource_test.go:1"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/provider.go:13"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/administrator.go:1"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource.go:24"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/rest.go:24"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/user/resource_test.go:1"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/household",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/entity.go:27"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/entity.go:42"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/rest.go:29"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/rest.go:37"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/processor.go:29"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/processor_test.go:17"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/administrator.go:1"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/resource.go:38"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/rest.go:20"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/household/processor_test.go:17"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/membership",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/entity.go:24"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/entity.go:36"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/rest.go:43"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/rest.go:54"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/processor.go:36"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go:24: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go:24"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go:24: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/processor_test.go:15"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/provider.go:11"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go:24"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go:24"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/administrator.go:1"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "fail",
+          "evidence": "services/account-service/internal/membership/resource.go:117: duplicate membership falls through to 500, not 409 (predates branch)"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/rest.go:30"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/membership/processor_test.go:15"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/invitation",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/entity.go:38"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/entity.go:53"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/rest.go:47"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/rest.go:61"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/processor.go:42"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go:25: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "fail",
+          "evidence": "services/account-service/internal/invitation/resource.go:38: bodyless accept/decline POST use RegisterHandler (predates branch)"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go:25: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/processor_test.go:20"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/provider.go:13"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go:25"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go:25"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/administrator.go:1"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/resource.go:25"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/rest.go:30"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/invitation/processor_test.go:20"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/preference",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/entity.go:24"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/entity.go:36"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/rest.go:25"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/rest.go:29"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/processor.go:25"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/processor_test.go:16"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/provider.go:25"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/administrator.go:28"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/resource.go:23"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/rest.go:20"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/preference/processor_test.go:16"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/householdpreference",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/entity.go:25"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/entity.go:38"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/rest.go:25"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "fail",
+          "evidence": "services/account-service/internal/householdpreference/rest.go:25: only Transform, no TransformSlice (predates branch)"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/processor.go:20"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:24: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "fail",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:25: kiosk-seeded PATCH uses RegisterHandler (predates branch)"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:24: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/rest_test.go:29"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/provider.go:13"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:24"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:24"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/administrator.go:28"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/resource.go:24"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/rest.go:17"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/householdpreference/rest_test.go:29"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/tenant",
+      "type": "domain",
+      "checks": [
+        {
+          "id": "DOM-01",
+          "name": "builder.go exists",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/builder.go:1"
+        },
+        {
+          "id": "DOM-02",
+          "name": "ToEntity method",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/entity.go:23"
+        },
+        {
+          "id": "DOM-03",
+          "name": "Make function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/entity.go:33"
+        },
+        {
+          "id": "DOM-04",
+          "name": "Transform function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/rest.go:24"
+        },
+        {
+          "id": "DOM-05",
+          "name": "TransformSlice function",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/rest.go:28"
+        },
+        {
+          "id": "DOM-06",
+          "name": "Processor takes FieldLogger",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/processor.go:20"
+        },
+        {
+          "id": "DOM-07",
+          "name": "Handlers pass d.Logger()",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32: NewProcessor calls pass d.Logger()"
+        },
+        {
+          "id": "DOM-08",
+          "name": "POST/PATCH use RegisterInputHandler",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32"
+        },
+        {
+          "id": "DOM-09",
+          "name": "Transform errors handled",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32: every Transform error checked"
+        },
+        {
+          "id": "DOM-10",
+          "name": "Test DB has tenant callbacks",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/processor_test.go:15"
+        },
+        {
+          "id": "DOM-11",
+          "name": "Lazy providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/provider.go:12"
+        },
+        {
+          "id": "DOM-12",
+          "name": "No os.Getenv in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go: no os.Getenv match"
+        },
+        {
+          "id": "DOM-13",
+          "name": "No cross-domain logic in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32"
+        },
+        {
+          "id": "DOM-14",
+          "name": "Handlers do not call providers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32"
+        },
+        {
+          "id": "DOM-15",
+          "name": "No entity writes in handlers",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go: no db.Create/Save/Delete match"
+        },
+        {
+          "id": "DOM-16",
+          "name": "administrator.go for writes",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/administrator.go:10"
+        },
+        {
+          "id": "DOM-17",
+          "name": "Domain error to HTTP status",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/resource.go:32"
+        },
+        {
+          "id": "DOM-18",
+          "name": "JSON:API interface",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/rest.go:18"
+        },
+        {
+          "id": "DOM-19",
+          "name": "Flat request models",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/rest.go: no nested Data/Type/Attributes"
+        },
+        {
+          "id": "DOM-20",
+          "name": "Table-driven tests",
+          "status": "pass",
+          "evidence": "services/account-service/internal/tenant/processor_test.go:15"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/access",
+      "type": "sub-domain",
+      "checks": [
+        {
+          "id": "SUB-01",
+          "name": "Processor holds logic",
+          "status": "pass",
+          "evidence": "services/account-service/internal/access/access.go:43"
+        },
+        {
+          "id": "SUB-02",
+          "name": "Writes through administrator",
+          "status": "pass",
+          "evidence": "services/account-service/internal/access/resource.go: read only"
+        },
+        {
+          "id": "SUB-03",
+          "name": "RegisterInputHandler for POST",
+          "status": "pass",
+          "evidence": "services/account-service/internal/access/resource.go:23: GET only"
+        },
+        {
+          "id": "SUB-04",
+          "name": "No manual JSON parsing",
+          "status": "pass",
+          "evidence": "services/account-service/internal/access/resource.go: query parsing and response encoding only"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/appcontext",
+      "type": "sub-domain",
+      "checks": [
+        {
+          "id": "SUB-01",
+          "name": "Processor holds logic",
+          "status": "pass",
+          "evidence": "services/account-service/internal/appcontext/context.go:37"
+        },
+        {
+          "id": "SUB-02",
+          "name": "Writes through administrator",
+          "status": "pass",
+          "evidence": "services/account-service/internal/appcontext/resource.go: writes go through preference processor"
+        },
+        {
+          "id": "SUB-03",
+          "name": "RegisterInputHandler for POST",
+          "status": "pass",
+          "evidence": "services/account-service/internal/appcontext/resource.go: GET only"
+        },
+        {
+          "id": "SUB-04",
+          "name": "No manual JSON parsing",
+          "status": "pass",
+          "evidence": "services/account-service/internal/appcontext/resource.go: no match"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/retention",
+      "type": "sub-domain",
+      "checks": [
+        {
+          "id": "SUB-01",
+          "name": "Processor holds logic",
+          "status": "pass",
+          "evidence": "services/account-service/internal/retention/processor.go:154"
+        },
+        {
+          "id": "SUB-02",
+          "name": "Writes through administrator",
+          "status": "pass",
+          "evidence": "services/account-service/internal/retention/resource.go: no db writes"
+        },
+        {
+          "id": "SUB-03",
+          "name": "RegisterInputHandler for POST",
+          "status": "pass",
+          "evidence": "services/account-service/internal/retention/resource.go:36"
+        },
+        {
+          "id": "SUB-04",
+          "name": "No manual JSON parsing",
+          "status": "pass",
+          "evidence": "services/account-service/internal/retention/resource.go: no match"
+        }
+      ]
+    },
+    {
+      "name": "services/account-service/internal/userlifecycle",
+      "type": "sub-domain",
+      "checks": [
+        {
+          "id": "SUB-01",
+          "name": "Processor holds logic",
+          "status": "fail",
+          "evidence": "services/account-service/internal/userlifecycle/resource.go:49: business logic in handler (predates branch)"
+        },
+        {
+          "id": "SUB-02",
+          "name": "Writes through administrator",
+          "status": "fail",
+          "evidence": "services/account-service/internal/userlifecycle/resource.go:75: Delete in resource.go (predates branch)"
+        },
+        {
+          "id": "SUB-03",
+          "name": "RegisterInputHandler for POST",
+          "status": "pass",
+          "evidence": "services/account-service/internal/userlifecycle/resource.go:45: bodyless POST"
+        },
+        {
+          "id": "SUB-04",
+          "name": "No manual JSON parsing",
+          "status": "pass",
+          "evidence": "services/account-service/internal/userlifecycle/resource.go: no match"
+        }
+      ]
+    },
+    {
+      "name": "services/auth-service/internal/resource",
+      "type": "sub-domain",
+      "checks": [
+        {
+          "id": "SUB-01",
+          "name": "Processor holds logic",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/resource/resource.go:162: authflow processor"
+        },
+        {
+          "id": "SUB-02",
+          "name": "Writes through administrator",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/resource/resource.go: no db writes"
+        },
+        {
+          "id": "SUB-03",
+          "name": "RegisterInputHandler for POST",
+          "status": "fail",
+          "evidence": "services/auth-service/internal/resource/resource.go:33-34: bodyless refresh/logout POST use RegisterHandler (predates branch)"
+        },
+        {
+          "id": "SUB-04",
+          "name": "No manual JSON parsing",
+          "status": "pass",
+          "evidence": "services/auth-service/internal/resource/resource.go: encode only"
+        }
+      ]
+    }
+  ],
+  "security": [
+    {
+      "id": "SEC-01",
+      "status": "pass",
+      "evidence": "shared/go/auth/auth.go:69; services/auth-service/internal/jwt/issuer.go:136-153; no ParseUnverified"
+    },
+    {
+      "id": "SEC-02",
+      "status": "pass",
+      "evidence": "services/auth-service/internal/resource/resource.go:154-161: logout revokes only from validated claims and refuses agent tokens"
+    },
+    {
+      "id": "SEC-03",
+      "status": "fail",
+      "evidence": "services/auth-service/internal/resource/resource.go:230: sanitizeRedirect accepts /\\host, which browsers read as protocol-relative (predates branch)"
+    },
+    {
+      "id": "SEC-04",
+      "status": "pass",
+      "evidence": "deploy/compose/docker-compose.yml uses ${INTERNAL_SERVICE_TOKEN:?...}; deploy/k8s/secrets.example.yaml value empty; .env.example:41 empty"
+    }
+  ],
+  "blocking": [],
+  "nonBlocking": [
+    "services/auth-service/internal/apikey/exchange.go:124: internal POST exchange uses router.Handle, not RegisterInputHandler (introduced; plain JSON body required by design 6.2) [DOM-08]",
+    "services/auth-service/internal/apikey/processor_test.go:28: setupTestDB never calls database.RegisterTenantCallbacks (introduced) [DOM-10]",
+    "services/account-service/internal/membership/resource.go:117: duplicate membership falls through to 500, not 409 (predates branch) [DOM-17]",
+    "services/account-service/internal/invitation/resource.go:38: bodyless accept/decline POST use RegisterHandler (predates branch) [DOM-08]",
+    "services/account-service/internal/householdpreference/rest.go:25: only Transform, no TransformSlice (predates branch) [DOM-05]",
+    "services/account-service/internal/householdpreference/resource.go:25: kiosk-seeded PATCH uses RegisterHandler (predates branch) [DOM-08]",
+    "services/account-service/internal/userlifecycle/resource.go:49: business logic in handler (predates branch) [SUB-01]",
+    "services/account-service/internal/userlifecycle/resource.go:75: Delete in resource.go (predates branch) [SUB-02]",
+    "services/auth-service/internal/resource/resource.go:33-34: bodyless refresh/logout POST use RegisterHandler (predates branch) [SUB-03]",
+    "services/auth-service/internal/resource/resource.go:230: sanitizeRedirect accepts /\\host, which browsers read as protocol-relative (predates branch) [SEC-03]"
+  ]
+}
