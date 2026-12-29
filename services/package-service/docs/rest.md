@@ -1,6 +1,16 @@
 # REST API
 
-All endpoints are prefixed with `/api/v1`. All endpoints require JWT authentication. Request and response bodies use JSON:API format. Tenant and household context are derived from the JWT.
+All endpoints are prefixed with `/api/v1`. All endpoints require JWT authentication. Request and response bodies use JSON:API format. Tenant and household context are verified on every request.
+
+## Authorization
+
+Every request is checked against `account-service`: the user must belong to the selected tenant and household. The selection comes from the token's claims, or from the `X-Tenant-ID` and `X-Household-ID` headers where a claim is empty. API key (agent) tokens use their claims only, and a read-only one may call only `GET` and `HEAD`.
+
+| Status | Condition |
+|--------|-----------|
+| 401    | Missing or invalid `access_token` cookie |
+| 403    | `context_forbidden`: not a member, no tenant or household selected, malformed context header, or a read-only token used for a write |
+| 503    | `membership_unavailable`: the membership check failed |
 
 ## Endpoints
 

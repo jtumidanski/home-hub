@@ -9,6 +9,7 @@ Each household member can connect their own Google account. The service merges a
 - **PostgreSQL** — persistent storage for connections, sources, events, and OAuth state. Uses the `calendar` schema.
 - **Google Calendar API** — reads and writes calendar lists and events via OAuth 2.0 with `calendar` and `email` scopes.
 - **Auth Service** — provides JWKS endpoint for JWT validation on protected routes.
+- **Account Service** — membership check on every request
 
 ## Runtime Configuration
 
@@ -25,6 +26,8 @@ Each household member can connect their own Google account. The service merges a
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | Google OAuth client secret                       |                                                                |
 | `CALENDAR_TOKEN_ENCRYPTION_KEY` | Base64-encoded 32-byte AES-256 key for token encryption |                                                         |
 | `SYNC_INTERVAL_MINUTES`         | Background sync interval in minutes              | `15`                                                           |
+| `ACCOUNT_SERVICE_URL` | Base URL of `account-service`, used to check membership | `http://account-service:8080` |
+| `INTERNAL_SERVICE_TOKEN` | Shared token for service-to-service calls; the service exits at startup without it | (required) |
 
 ## Documentation
 

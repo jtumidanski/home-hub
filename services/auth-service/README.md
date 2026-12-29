@@ -5,6 +5,7 @@ The auth service handles authentication for the Home Hub platform. It implements
 ## External Dependencies
 
 - **PostgreSQL** — primary data store, schema `auth`
+- **Account Service** — membership check when an API key is created or exchanged
 - **External OIDC Provider** — currently Google, used for user authentication via OpenID Connect
 
 ## Runtime Configuration
@@ -22,6 +23,8 @@ The auth service handles authentication for the Home Hub platform. It implements
 | `OIDC_ISSUER_URL`  | `https://accounts.google.com`                                 | OIDC provider issuer URL           |
 | `OIDC_CLIENT_ID`   | (required)                                                    | OAuth client ID                    |
 | `OIDC_CLIENT_SECRET` | (required)                                                  | OAuth client secret                |
+| `ACCOUNT_SERVICE_URL` | `http://account-service:8080` | Base URL of `account-service`, used to check membership for API keys |
+| `INTERNAL_SERVICE_TOKEN` | (required) | Shared token for service-to-service calls; the service exits at startup without it |
 
 ## Documentation
 

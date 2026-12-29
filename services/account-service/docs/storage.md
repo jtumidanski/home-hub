@@ -10,6 +10,7 @@ All tables are created in the PostgreSQL `account` schema. Schema management is 
 |------------|-----------|-------------|
 | id         | UUID      | PRIMARY KEY |
 | name       | TEXT      | NOT NULL    |
+| created_by_user_id | UUID | NULLABLE |
 | created_at | TIMESTAMP | NOT NULL    |
 | updated_at | TIMESTAMP | NOT NULL    |
 

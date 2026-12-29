@@ -11,6 +11,7 @@ Each household member can add packages with tracking numbers. The service polls 
 - **UPS Tracking API v1** — OAuth 2.0 client credentials, package tracking, 250/day rate limit.
 - **FedEx Track API v1** — OAuth 2.0 client credentials, package tracking, 500/day rate limit.
 - **Auth Service** — provides JWKS endpoint for JWT validation on protected routes.
+- **Account Service** — membership check on every request
 
 ## Runtime Configuration
 
@@ -37,6 +38,8 @@ Each household member can add packages with tracking numbers. The service polls 
 | `PACKAGE_DELETE_AFTER_DAYS`             | Days after archive before hard delete            | `30`                                                          |
 | `PACKAGE_STALE_AFTER_DAYS`             | Days with no status change before marking stale  | `14`                                                          |
 | `PACKAGE_MAX_ACTIVE_PER_HOUSEHOLD`      | Maximum non-archived packages per household      | `25`                                                          |
+| `ACCOUNT_SERVICE_URL` | Base URL of `account-service`, used to check membership | `http://account-service:8080` |
+| `INTERNAL_SERVICE_TOKEN` | Shared token for service-to-service calls; the service exits at startup without it | (required) |
 
 ## Documentation
 

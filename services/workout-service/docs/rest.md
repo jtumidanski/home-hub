@@ -1,8 +1,18 @@
 # workout-service — REST
 
-All endpoints under `/api/v1/workouts/...`. Tenant + user are extracted from
-the JWT. JSON:API style envelopes throughout. The full request/response
+All endpoints under `/api/v1/workouts/...`. Tenant + user come from the
+verified request context. JSON:API style envelopes throughout. The full request/response
 shapes are in `docs/tasks/task-027-workout-tracker/api-contracts.md`.
+
+## Authorization
+
+Every request is checked against `account-service`: the user must belong to the selected tenant and household. The selection comes from the token's claims, or from the `X-Tenant-ID` and `X-Household-ID` headers where a claim is empty. API key (agent) tokens use their claims only, and a read-only one may call only `GET` and `HEAD`.
+
+| Status | Condition |
+|--------|-----------|
+| 401    | Missing or invalid `access_token` cookie |
+| 403    | `context_forbidden`: not a member, no tenant or household selected, malformed context header, or a read-only token used for a write |
+| 503    | `membership_unavailable`: the membership check failed |
 
 ## Themes
 

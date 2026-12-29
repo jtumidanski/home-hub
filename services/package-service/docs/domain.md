@@ -161,3 +161,12 @@ Implements the `CarrierClient` interface for USPS, UPS, and FedEx carrier tracki
 - Per-carrier daily rate budgets are enforced before each API call.
 - Carrier-specific response formats are normalized into a common `TrackingResult` with status, ETA, and events.
 - A shared HTTP client with 15-second timeout is injected into all carrier clients.
+
+---
+
+## Access Control
+
+### Invariants
+
+- Every public request passes the shared membership check before any processor runs.
+- Database queries, updates and deletes on entities with a household column are restricted to the request's household, as well as its tenant. A package of another household is not found. Background polling and cleanup have no request context and see all households.

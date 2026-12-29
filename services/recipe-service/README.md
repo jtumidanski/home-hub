@@ -6,6 +6,7 @@ The recipe service manages recipes, ingredients, meal planning, and ingredient c
 
 - **PostgreSQL** — persistent storage (schema: `recipe`)
 - **Auth service** — JWT validation via JWKS endpoint
+- **Account service** — membership check on every request
 - **S3-compatible object store** (RustFS) — recipe image renditions
 - **Category service** — ingredient category lookup for sorting and display
 
@@ -27,6 +28,8 @@ The recipe service manages recipes, ingredients, meal planning, and ingredient c
 | `S3_SECRET_KEY` | _(empty)_ | Object store secret key |
 | `S3_USE_SSL` | `false` | Use TLS to reach the object store |
 | `S3_REGION` | `us-east-1` | Object store region |
+| `ACCOUNT_SERVICE_URL` | `http://account-service:8080` | Base URL of `account-service`, used to check membership |
+| `INTERNAL_SERVICE_TOKEN` | (required) | Shared token for service-to-service calls; the service exits at startup without it |
 
 ## Documentation
 

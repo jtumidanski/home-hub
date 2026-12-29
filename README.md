@@ -4,7 +4,7 @@ A multi-tenant household productivity platform built as a microservice system in
 
 ## Architecture
 
-Home Hub runs behind a reverse proxy with path-prefix routing. All services are stateless except for database persistence. Authentication uses asymmetric JWT with OIDC login, validated downstream via JWKS.
+Home Hub runs behind a reverse proxy with path-prefix routing. Services keep their durable state in their databases. Authentication uses asymmetric JWT with OIDC login, validated downstream via JWKS, and every service checks household membership on each request. AI agents can connect with an API key; see [docs/agent-access.md](docs/agent-access.md).
 
 | Component | Description |
 |---|---|
@@ -19,6 +19,10 @@ Home Hub runs behind a reverse proxy with path-prefix routing. All services are 
 | **category-service** | Grocery/shopping category management with per-tenant default seeding |
 | **shopping-service** | Shopping list and item management with category enrichment and meal-plan import |
 | **tracker-service** | Per-user daily tracking items with versioned schedules and monthly reports |
+| **workout-service** | Per-user exercise catalog, weekly workout plans and performance logs |
+| **sports-service** | NFL scoreboard |
+| **dashboard-service** | Dashboard layouts |
+| **mcp-service** | Model Context Protocol endpoint for AI agents |
 
 Shared Go libraries under `shared/go/` provide auth, database, HTTP, logging, server lifecycle, tenant context, and test utilities. No business logic lives in shared code.
 
@@ -56,6 +60,10 @@ services/
   category-service/         Shopping category management
   shopping-service/         Shopping lists and items
   tracker-service/          Per-user daily tracking items
+  workout-service/          Workout planning and logging
+  sports-service/           NFL scoreboard
+  dashboard-service/        Dashboard layouts
+  mcp-service/              MCP endpoint for AI agents
 shared/go/                  Shared Go libraries
 deploy/
   compose/                  Docker Compose setup

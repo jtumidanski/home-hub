@@ -23,6 +23,7 @@ All fields are immutable after construction. Access is through getter methods.
 
 - Tenant creation requires a non-empty name.
 - UUIDs are generated at creation time.
+- The creating user is recorded; it is empty for tenants created before it was.
 
 ### Processors
 
@@ -31,7 +32,8 @@ All fields are immutable after construction. Access is through getter methods.
 | Method                        | Description                          |
 |-------------------------------|--------------------------------------|
 | `ByIDProvider(id)`            | Lazy lookup by ID                    |
-| `Create(name)`               | Creates a new tenant                 |
+| `ByIDForUser(id, userID)`     | The tenant, for a member or its creator |
+| `Create(name, createdBy)`     | Creates a new tenant                 |
 
 ---
 
@@ -64,7 +66,9 @@ All fields are immutable after construction. Access is through getter methods.
 
 - Each household belongs to exactly one tenant.
 - Creation requires tenantID, name, timezone, and units.
-- Creating a household auto-creates an owner membership for the requesting user.
+- Creating a household auto-creates an owner membership for the requesting user, in one transaction.
+- Only an owner of a household in the tenant, or the creator of a tenant without households, may create one.
+- Only members read a household; only owners and admins update it.
 - Update allows changing name, timezone, units, latitude, longitude, and locationName.
 - Latitude and longitude must be provided together (both or neither).
 - Latitude range is [-90, 90]. Longitude range is [-180, 180].
@@ -78,7 +82,10 @@ All fields are immutable after construction. Access is through getter methods.
 | `ByIDProvider(id)`                  | Lazy lookup by ID                          |
 | `AllProvider()`                             | Lazy list of households (tenant-scoped)    |
 | `Create(tenantID, name, tz, units)`        | Creates a new household                    |
-| `CreateWithOwner(tenantID, userID, ...)`   | Creates household with owner membership    |
+| `CreateAuthorized(tenantID, userID, ...)`  | Authorization-checked creation with owner membership |
+| `ByUserProvider(userID)`                    | Households the user is a member of         |
+| `ByIDAuthorized(userID, id)`                | A household, for a member                  |
+| `UpdateAuthorized(userID, id, ...)`         | Update by an owner or admin                |
 | `Update(id, name, tz, units, lat, lon, locationName)` | Updates an existing household   |
 
 ---
@@ -127,10 +134,14 @@ All fields are immutable after construction. Access is through getter methods.
 | `UpdateRoleAuthorized(id, role, requesterID)` | Authorization-checked role update               |
 | `DeleteAuthorized(id, requesterID)`           | Authorization-checked deletion                  |
 | `Delete(id)`                                  | Removes a membership                            |
+| `CreateAuthorized(requesterID, hhID, userID, role)` | Authorization-checked creation            |
+| `ByHouseholdAuthorized(requesterID, hhID)`    | A household's memberships, for a member         |
 
 **Authorization Rules**
 
-- `UpdateRoleAuthorized`: Requester must be owner or admin. Cannot modify own role. Admin cannot modify an owner's role.
+- `CreateAuthorized`: Requester must be owner or admin of the household. Only an owner may grant owner.
+- A requester outside the household sees the membership as not found.
+- `UpdateRoleAuthorized`: Requester must be owner or admin. Only an owner may grant owner. Cannot modify own role. Admin cannot modify an owner's role.
 - `DeleteAuthorized`: Self-deletion allowed for any member, blocked if last owner. Other deletion requires owner or admin. Admin cannot remove an owner.
 
 ---
@@ -253,7 +264,7 @@ All fields are immutable after construction. Access is through getter methods.
 
 ### Invariants
 
-- Valid roles: admin, editor, viewer. Defaults to viewer.
+- Valid roles: owner, admin, editor, viewer. Defaults to viewer. Only an owner may invite an owner.
 - Status lifecycle: pending -> (accepted | declined | revoked).
 - Only one pending invitation per (householdID, email) pair.
 - Invitations expire 7 days after creation.
@@ -272,7 +283,7 @@ All fields are immutable after construction. Access is through getter methods.
 | `CountByEmailPending(email)`                     | Count of pending invitations for email (cross-tenant)|
 | `Create(tenantID, householdID, email, role, inviterID)` | Creates invitation with authorization check   |
 | `Revoke(id, revokerID)`                         | Sets pending invitation to revoked                   |
-| `Accept(id, userID, userEmail, userTenantID)`    | Accepts invitation, creates membership and preference|
+| `Accept(id, userID, userEmail)`                  | Accepts invitation, creates membership and preference|
 | `Decline(id, userEmail)`                         | Sets pending invitation to declined                  |
 | `ByEmailPendingWithHouseholds(email)`            | Returns invitations with associated households       |
 
@@ -286,7 +297,7 @@ All fields are immutable after construction. Access is through getter methods.
 
 - `Create`: Requires owner or admin role in the household.
 - `Revoke`: Requires owner or admin role in the household. Only pending invitations can be revoked.
-- `Accept`: User email must match invitation email. User's tenant (if any) must match invitation's tenant.
+- `Accept`: User email must match invitation email. A user who already has memberships must have one in the invitation's tenant.
 - `Decline`: User email must match invitation email.
 
 ---
@@ -313,7 +324,9 @@ Resolves the full application context for a user by combining tenant, preference
 
 ### Invariants
 
-- Active household is resolved from the preference's activeHouseholdID. If that is nil or invalid, the first membership's household is used and persisted back to the preference.
+- A user without any membership cannot be resolved.
+- The requested tenant is used only if the user has a membership in it; otherwise the tenant of the oldest membership.
+- Active household is resolved from the preference's activeHouseholdID. If that is nil or no longer one of the user's households, the oldest membership's household in the tenant is used and persisted back to the preference.
 - ResolvedRole is the role from the membership matching the active household. Empty string if no active household.
 - CanCreateHousehold is true when ResolvedRole is "owner".
 
@@ -323,7 +336,7 @@ Resolves the full application context for a user by combining tenant, preference
 
 | Parameter  | Type      |
 |------------|-----------|
-| tenantID   | uuid.UUID |
+| tenantHint | uuid.UUID |
 | userID     | uuid.UUID |
 | userEmail  | string    |
 
@@ -355,3 +368,23 @@ Provides a service-to-service hook that other services can invoke when a user is
 Downstream consumers currently include dashboard-service, which deletes its own user-scoped rows on receipt (see dashboard-service `docs/domain.md`).
 
 If the Kafka producer is unavailable or `Produce` fails, the error is logged and the event is dropped — the local DELETE has already committed, and re-running the endpoint is idempotent for the DB portion.
+
+---
+
+## Access
+
+### Responsibility
+
+Answers whether a user belongs to a tenant and household (`internal/access`). It serves this service's own authorization and, through `GET /internal/memberships/check`, that of the other services.
+
+### Invariants
+
+- A membership counts only when its tenant matches its household's tenant.
+- Nothing is cached.
+
+### Processors
+
+| Method | Description |
+|--------|-------------|
+| `Check(userID, tenantID, householdID)` | Whether the user is a member; a zero ID is not matched against |
+| `Memberships(userID)` | The user's memberships, oldest first |

@@ -265,3 +265,12 @@ Provides aggregated counts for tasks and reminders, used by dashboard views.
 | PendingTaskCount | int64     |
 | DueReminderCount | int64     |
 | GeneratedAt      | time.Time |
+
+---
+
+## Access Control
+
+### Invariants
+
+- Every public request passes the shared membership check before any processor runs.
+- Database queries, updates and deletes on entities with a household column are restricted to the request's household, as well as its tenant. A task or reminder of another household is not found.

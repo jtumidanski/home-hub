@@ -4,7 +4,7 @@ Serves the Model Context Protocol over Streamable HTTP so that an AI agent can a
 
 ## Endpoint
 
-`POST /mcp`. The server is stateless: `GET` and `DELETE` answer 405, and responses are plain JSON. A request body over 1 MiB is refused.
+`POST /mcp`. The server is stateless: `GET` and `DELETE` answer 405, and responses are plain JSON, except that `subscriptions/listen` answers as an event stream that completes at once. A request body over 1 MiB is refused.
 
 ## Authentication
 
@@ -22,7 +22,7 @@ The MCP SDK also answers 403 to a request that arrives on a loopback address wit
 
 ## Tools
 
-Read tools cover the connection, recipes, ingredients, categories, meal plans and shopping lists. There are no write tools yet. A tool calls the other services' public REST endpoints with the agent token, once and with a 10 second timeout.
+A `read` key gets 16 read tools covering the connection, recipes, ingredients, categories, meal plans and shopping lists. A `read_write` key also gets 33 write tools for recipes, ingredients, categories, meal plans and shopping lists. A tool calls the other services' public REST endpoints with the agent token, once and with a 10 second timeout.
 
 ## Rate limit
 
@@ -45,3 +45,10 @@ Each key may make 120 tool calls in any 60 seconds. A further call answers with 
 | CATEGORY_SERVICE_URL   | http://category-service:8080   | Base URL of `category-service` |
 | SHOPPING_SERVICE_URL   | http://shopping-service:8080   | Base URL of `shopping-service` |
 | MCP_ALLOWED_ORIGINS    | empty                          | Comma-separated origins allowed to call `/mcp`, compared exactly. `*` is not a wildcard |
+
+## Documentation
+
+- [Domain](docs/domain.md)
+- [REST](docs/rest.md)
+- [Storage](docs/storage.md)
+- [Agent access, for users](../../docs/agent-access.md)

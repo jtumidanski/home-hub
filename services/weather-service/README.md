@@ -7,6 +7,7 @@ Provides current weather conditions, 7-day forecasts, and geocoding search for H
 - **PostgreSQL** — stores cached weather data in the `weather` schema
 - **Open-Meteo API** — upstream provider for forecast and geocoding data
 - **Auth Service** — JWKS endpoint for JWT validation
+- **Account Service** — membership check on every request
 
 ## Configuration
 
@@ -21,6 +22,8 @@ Provides current weather conditions, 7-day forecasts, and geocoding search for H
 | JWKS_URL                  | http://auth-service:8080/api/v1/auth/.well-known/jwks.json      | JWKS endpoint for JWT auth   |
 | REFRESH_INTERVAL_MINUTES  | 15                                                              | Background refresh interval  |
 | CACHE_TTL_MINUTES         | 15                                                              | Cache TTL                    |
+| ACCOUNT_SERVICE_URL | http://account-service:8080 | Base URL of `account-service`, used to check membership |
+| INTERNAL_SERVICE_TOKEN | (required) | Shared token for service-to-service calls; the service exits at startup without it |
 
 ## Documentation
 

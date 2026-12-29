@@ -201,6 +201,8 @@ Orchestrates the full authentication lifecycle: OIDC callback handling, token re
 
 ## JWT
 
+**Agent tokens** (`IssueAgent`) live 60 seconds, carry `token_use` = `agent`, `api_key_id`, `access_level`, tenant and household, and no email. `auth-service`'s own cookie-authenticated routes refuse them.
+
 ### Responsibility
 
 Issues RS256-signed JWT access tokens and exposes the public key via JWKS.
@@ -242,6 +244,37 @@ All fields are immutable after construction. Access is through getter methods.
 **BuildJWKS** (`jwt.BuildJWKS`)
 
 Constructs a JWKS structure from the issuer's public key for the `.well-known/jwks.json` endpoint.
+
+---
+
+## API Key
+
+### Responsibility
+
+Lets a user give an agent access to one household, and exchanges a key for a short-lived agent token.
+
+### Core Models
+
+**Model** (`apikey.Model`): id, tenantID, householdID, userID, name, keyHash, keyPrefix, accessLevel (`read` or `read_write`), expiresAt, lastUsedAt, revokedAt, createdAt, updatedAt. The raw key is never held.
+
+### Invariants
+
+- A key is `hh_` followed by 64 lowercase hex characters. Only its SHA-256 hex hash and the display prefix are stored.
+- A user has at most 20 active keys. The count is taken under a lock on the user row.
+- Creation and exchange require current membership of the household.
+
+### State Transitions
+
+A key is `active` until it is revoked (`revoked`) or reaches its expiry (`expired`). Revocation takes precedence.
+
+### Processors
+
+| Method | Description |
+|--------|-------------|
+| `Create(userID, attrs)` | Validates, checks membership and stores a key; returns the raw key once |
+| `ListByUser(userID)` | All of the user's keys, newest first |
+| `Revoke(id, userID)` | Revokes the user's key |
+| `Exchange(issuer, raw)` | Checks status and membership, records last use and issues an agent token |
 
 ---
 

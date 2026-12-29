@@ -6,6 +6,7 @@ The productivity service manages tasks and reminders for households in the Home 
 
 - **PostgreSQL** — primary data store, schema `productivity`
 - **Auth Service** — JWKS endpoint for JWT validation
+- **Account Service** — membership check on every request
 
 ## Runtime Configuration
 
@@ -18,6 +19,8 @@ The productivity service manages tasks and reminders for households in the Home 
 | `DB_NAME`     | `home_hub`                                                           | Database name            |
 | `PORT`        | `8080`                                                               | HTTP listen port         |
 | `JWKS_URL`    | `http://auth-service:8080/api/v1/auth/.well-known/jwks.json`        | JWT Key Set URL          |
+| `ACCOUNT_SERVICE_URL` | `http://account-service:8080` | Base URL of `account-service`, used to check membership |
+| `INTERNAL_SERVICE_TOKEN` | (required) | Shared token for service-to-service calls; the service exits at startup without it |
 
 ## Documentation
 

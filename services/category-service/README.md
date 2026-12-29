@@ -6,6 +6,7 @@ The category service manages grocery/shopping categories within Home Hub. Each t
 
 - **PostgreSQL** -- persistent storage (schema: `category`, table: `categories`)
 - **Auth Service** -- JWKS endpoint for JWT validation
+- **Account Service** -- membership check on every request
 
 ## Configuration
 
@@ -18,6 +19,8 @@ The category service manages grocery/shopping categories within Home Hub. Each t
 | `DB_NAME`     | `home_hub`                                                   |
 | `PORT`        | `8080`                                                       |
 | `JWKS_URL`    | `http://auth-service:8080/api/v1/auth/.well-known/jwks.json` |
+| `ACCOUNT_SERVICE_URL` | `http://account-service:8080` |
+| `INTERNAL_SERVICE_TOKEN` | (required) |
 
 The database schema is always set to `category`.
 

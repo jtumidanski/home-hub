@@ -8,6 +8,7 @@ Each user defines their own tracking items (e.g., "Running", "Sleep quality", "D
 
 - **PostgreSQL** — persistent storage for tracking items, schedule snapshots, and entries. Uses the `tracker` schema.
 - **Auth Service** — provides the JWKS endpoint for JWT validation on protected routes.
+- **Account Service** — membership check on every request
 
 ## Runtime Configuration
 
@@ -20,6 +21,8 @@ Each user defines their own tracking items (e.g., "Running", "Sleep quality", "D
 | `DB_NAME`     | PostgreSQL database name          | `home_hub`                                                    |
 | `PORT`        | HTTP listen port                  | `8080`                                                        |
 | `JWKS_URL`    | Auth service JWKS endpoint        | `http://auth-service:8080/api/v1/auth/.well-known/jwks.json` |
+| `ACCOUNT_SERVICE_URL` | Base URL of `account-service`, used to check membership | `http://account-service:8080` |
+| `INTERNAL_SERVICE_TOKEN` | Shared token for service-to-service calls; the service exits at startup without it | (required) |
 
 ## Documentation
 

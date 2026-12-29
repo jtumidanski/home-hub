@@ -198,3 +198,11 @@ Convenience read-side view that returns the items scheduled for the current day 
 | Method                | Description                                                                                                  |
 |-----------------------|--------------------------------------------------------------------------------------------------------------|
 | `Today(userID, date)` | Returns the `Result` for the user on the given date — scheduled items and any entries already recorded     |
+
+---
+
+## Access Control
+
+### Invariants
+
+- Every public request passes the shared membership check before any processor runs. Data is scoped by tenant and user, with no household filter.

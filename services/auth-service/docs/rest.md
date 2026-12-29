@@ -1,6 +1,6 @@
 # REST API
 
-All endpoints are prefixed with `/api/v1`. Auth endpoints do not require JWT authentication. The `/users/me` endpoint reads claims from the `access_token` cookie.
+All endpoints are prefixed with `/api/v1`. Auth endpoints do not require JWT authentication. The `/users` and `/auth/api-keys` endpoints read claims from the `access_token` cookie. None of them accepts an agent token.
 
 ## Endpoints
 
@@ -132,7 +132,11 @@ Clears auth cookies. Attempts a best-effort revocation of refresh tokens.
 
 **Cookies Cleared:** `access_token`, `refresh_token`
 
-**Error Conditions:** None
+**Error Conditions:**
+
+| Status | Condition |
+|--------|-----------|
+| 401    | The cookie holds an agent token; nothing is revoked or cleared |
 
 ---
 
@@ -197,7 +201,7 @@ Returns the authenticated user's profile. Extracts user ID from the `access_toke
 
 | Status | Condition                    |
 |--------|------------------------------|
-| 401    | Missing or invalid token     |
+| 401    | Missing or invalid token, or an agent token |
 | 404    | User not found               |
 
 ---
@@ -228,7 +232,7 @@ Allowed styles: `adventurer`, `bottts`, `fun-emoji`. Seed must be 1–64 alphanu
 
 | Status | Condition                    |
 |--------|------------------------------|
-| 401    | Missing or invalid token     |
+| 401    | Missing or invalid token, or an agent token |
 | 422    | Invalid avatar format        |
 
 ---
@@ -262,4 +266,100 @@ Returns empty array if no matching users are found.
 | 400    | Missing filter[ids]          |
 | 400    | More than 50 IDs             |
 | 400    | Invalid UUID in list         |
-| 401    | Missing or invalid token     |
+| 401    | Missing or invalid token, or an agent token |
+
+---
+
+### GET /api/v1/auth/api-keys
+
+Lists the user's API keys, newest first, including expired and revoked ones.
+
+**Response:** JSON:API array of `api-keys` resources.
+
+| Attribute    | Type        | Description |
+|--------------|-------------|-------------|
+| name         | string      | |
+| household_id | string      | Household the key acts for |
+| access_level | string      | `read` or `read_write` |
+| key_prefix   | string      | `hh_` and the first 8 characters of the secret |
+| status       | string      | `active`, `expired` or `revoked` |
+| expires_at   | string/null | null means never |
+| last_used_at | string/null | Written at most once a minute |
+| revoked_at   | string/null | |
+| created_at   | string      | |
+
+**Error Conditions:**
+
+| Status | Condition |
+|--------|-----------|
+| 401    | Missing or invalid token |
+| 403    | Agent token |
+| 500    | Query failed |
+
+---
+
+### POST /api/v1/auth/api-keys
+
+Creates an API key.
+
+**Request Model:** JSON:API `api-keys` resource.
+
+| Attribute       | Type     | Required | Description |
+|-----------------|----------|----------|-------------|
+| name            | string   | yes      | 1 to 100 characters after trimming |
+| household_id    | string   | yes      | A household the user belongs to |
+| access_level    | string   | yes      | `read` or `read_write` |
+| expires_in_days | int/null | no       | 30, 90 or 365; null means never; omitted means 90 |
+
+**Response:** 201 with the `api-keys` resource, plus `key`, the full key. This is the only response that contains it. `Cache-Control: no-store`.
+
+**Error Conditions:**
+
+| Status | Condition |
+|--------|-----------|
+| 400    | Invalid name, access level or expiry |
+| 401    | Missing or invalid token |
+| 403    | Agent token |
+| 403    | `context_forbidden`: not a member of the household |
+| 409    | The user already has 20 active keys |
+| 503    | `membership_unavailable` |
+| 500    | Creation failed |
+
+---
+
+### DELETE /api/v1/auth/api-keys/{id}
+
+Revokes one of the user's keys. Revoking a revoked key succeeds and changes nothing.
+
+**Response:** 204 No Content.
+
+**Error Conditions:**
+
+| Status | Condition |
+|--------|-----------|
+| 400    | Invalid ID |
+| 401    | Missing or invalid token |
+| 403    | Agent token |
+| 404    | No such key of this user |
+| 500    | Revoke failed |
+
+---
+
+### POST /internal/api-keys/exchange
+
+Exchanges an API key for an agent token. For `mcp-service` only: the path is not routed by the ingress or nginx. Plain JSON, not JSON:API.
+
+**Headers:** `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>`
+
+**Request:** `{"key": "<api key>"}`, at most 1024 bytes.
+
+**Response:** 200 with `token`, `token_expires_at`, `key_id`, `user_id`, `tenant_id`, `household_id`, `access_level`, `key_expires_at`. `Cache-Control: no-store`.
+
+**Error Conditions:**
+
+| Status | Condition |
+|--------|-----------|
+| 401    | Missing or wrong internal token |
+| 401    | Key malformed, unknown, revoked, expired, or its user is no longer a member; also an unreadable or oversized body. The response does not say which |
+| 503    | `membership_unavailable` |
+| 500    | Lookup or signing failed |

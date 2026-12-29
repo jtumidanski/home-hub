@@ -203,10 +203,10 @@ Manages a canonical ingredient registry with display names, unit family classifi
 | `Update` | Partially updates name, displayName, unitFamily, and/or categoryID |
 | `Delete` | Nullifies references in recipe_ingredients (setting them to unresolved), then deletes the ingredient |
 | `AddAlias` | Adds an alias after checking for conflicts with canonical names and existing aliases |
-| `RemoveAlias` | Removes an alias by ID |
+| `RemoveAlias` | Removes an alias of the named ingredient |
 | `GetUsageCount` | Returns count of recipe ingredients referencing this canonical ingredient |
 | `GetIngredientRecipes` | Returns paginated list of recipe references for a canonical ingredient |
-| `Reassign` | Moves all recipe ingredient references from one canonical ingredient to another |
+| `Merge` | In one transaction, moves all recipe ingredient references in every household of the tenant from the source ingredient to the target, then deletes the source and its aliases. Source equal to target is `ErrSameIngredient` |
 | `BulkCategorize` | Assigns a category to multiple ingredients in a single transaction |
 | `Suggest` | Returns ingredients matching a prefix, ordered by usage count descending |
 | `ByIDProvider` | Returns a provider function that fetches an ingredient by ID |
@@ -521,3 +521,12 @@ If object storage is unreachable (or `S3_ENDPOINT` is empty), upload and serve r
 | `GetByRecipeID` | Image for one recipe (`ErrImageNotFound` when absent) |
 | `GetByRecipeIDs` | Batched lookup used by the recipe list |
 | `Open` | Opens a rendition from object storage |
+
+---
+
+## Access Control
+
+### Invariants
+
+- Every public request passes the shared membership check before any processor runs.
+- Database queries, updates and deletes on entities with a household column are restricted to the request's household, as well as its tenant. A recipe or meal plan of another household is not found. A plan item is reached only through its plan. Ingredients, merge, delete and usage counts are tenant-wide.

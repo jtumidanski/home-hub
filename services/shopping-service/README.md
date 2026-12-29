@@ -8,6 +8,7 @@ The shopping service manages shopping lists and their items. It provides CRUD op
 - **Category Service** - Resolves category details (name, sort order) when adding or updating items
 - **Recipe Service** - Fetches consolidated meal plan ingredients for import
 - **Auth Service** - JWT token validation via JWKS endpoint
+- **Account Service** — membership check on every request
 
 ## Configuration
 
@@ -22,6 +23,8 @@ The shopping service manages shopping lists and their items. It provides CRUD op
 | `JWKS_URL` | `http://auth-service:8080/api/v1/auth/.well-known/jwks.json` | JWKS endpoint for JWT validation |
 | `CATEGORY_SERVICE_URL` | `http://category-service:8080` | Category service base URL |
 | `RECIPE_SERVICE_URL` | `http://recipe-service:8080` | Recipe service base URL |
+| `ACCOUNT_SERVICE_URL` | `http://account-service:8080` | Base URL of `account-service`, used to check membership |
+| `INTERNAL_SERVICE_TOKEN` | (required) | Shared token for service-to-service calls; the service exits at startup without it |
 
 Database schema: `shopping`
 

@@ -33,6 +33,9 @@ Core services:
 - category-service
 - shopping-service
 - tracker-service
+- workout-service
+- dashboard-service
+- mcp-service
 
 Shared modules provide common functionality but do not contain business logic.
 
@@ -70,9 +73,11 @@ Routing:
 /api/v1/shopping -> shopping-service
 /api/v1/trackers -> tracker-service
 /api/v1/workouts -> workout-service
+/api/v1/dashboards -> dashboard-service
+/mcp -> mcp-service
 ```
 
-All services are stateless except for database persistence. Authentication is handled by auth-service. Authorization is enforced by each service using JWT claims.
+Services keep their durable state in their databases. Authentication is handled by auth-service. Authorization is enforced by each service on every request: the shared middleware (`shared/go/auth`) validates the JWT and then asks account-service whether the user belongs to the selected tenant and household (`GET /internal/memberships/check`). The claims and the `X-Tenant-ID` and `X-Household-ID` headers only select the context; they grant nothing. Positive answers are never cached. A denial is 403 and a failed check is 503. Services that use household data also restrict their queries to that household. `/internal` routes require `INTERNAL_SERVICE_TOKEN` and are not routed from outside.
 
 ## 3. Service Responsibilities
 
@@ -354,6 +359,26 @@ Rules:
 - `weight_unit` lives on the performance row; switching it while per-set rows exist is rejected (409)
 - per-week summary `strengthVolume` excludes bodyweight and isometric items; per-region totals only count the primary region
 
+### 3.13 mcp-service
+
+Responsibilities:
+
+- the Model Context Protocol endpoint for AI agents (`POST /mcp`, stateless)
+- API key authentication by exchanging the key with auth-service on every request
+- MCP tools over recipes, ingredients, categories, meal plans and shopping lists
+- per-key rate limit and write logging
+
+Schema: none. mcp-service has no database.
+
+Rules:
+
+- calls only the public REST endpoints of other services, with the agent token
+- no tool accepts a tenant, household or user ID
+- read keys get 16 read tools; read and write keys get all 49
+- 120 tool calls per key in any 60 seconds, held in memory, so one replica
+
+User guide: [agent-access.md](agent-access.md).
+
 ## 4. API Design
 
 ### 4.1 Versioning
@@ -399,7 +424,7 @@ Flow:
 2. auth-service performs OIDC login
 3. auth-service issues JWT
 4. frontend stores cookies
-5. downstream services validate JWT
+5. downstream services validate JWT and check membership
 
 Tokens:
 
@@ -407,6 +432,8 @@ Tokens:
 - refresh token stored server-side
 
 JWKS used for validation.
+
+Agents use an API key instead. auth-service stores its hash and exchanges it for a 60 second agent JWT, which mcp-service presents to the other services. An agent token with `read` access is limited to `GET`, `HEAD` and routes declared read-only.
 
 ## 6. Multi-Tenancy Model
 
@@ -427,8 +454,9 @@ DB_HOST
 DB_USER
 DB_PASSWORD
 OIDC_CLIENT_ID
-OIDC_SECRET
+OIDC_CLIENT_SECRET
 JWT_PRIVATE_KEY
+INTERNAL_SERVICE_TOKEN
 ```
 
 Secrets provided externally. No config files required.
@@ -473,17 +501,21 @@ Deployment: plain YAML, no helm required.
 Images:
 
 ```
-ghcr.io/<owner>/home-hub-auth
-ghcr.io/<owner>/home-hub-account
-ghcr.io/<owner>/home-hub-productivity
-ghcr.io/<owner>/home-hub-recipe
-ghcr.io/<owner>/home-hub-weather
-ghcr.io/<owner>/home-hub-calendar
-ghcr.io/<owner>/home-hub-package
-ghcr.io/<owner>/home-hub-category
-ghcr.io/<owner>/home-hub-shopping
-ghcr.io/<owner>/home-hub-tracker
-ghcr.io/<owner>/home-hub-frontend
+registry.tumidanski/jtumidanski/home-hub-account-service
+registry.tumidanski/jtumidanski/home-hub-auth-service
+registry.tumidanski/jtumidanski/home-hub-calendar-service
+registry.tumidanski/jtumidanski/home-hub-category-service
+registry.tumidanski/jtumidanski/home-hub-dashboard-service
+registry.tumidanski/jtumidanski/home-hub-mcp-service
+registry.tumidanski/jtumidanski/home-hub-package-service
+registry.tumidanski/jtumidanski/home-hub-productivity-service
+registry.tumidanski/jtumidanski/home-hub-recipe-service
+registry.tumidanski/jtumidanski/home-hub-shopping-service
+registry.tumidanski/jtumidanski/home-hub-sports-service
+registry.tumidanski/jtumidanski/home-hub-tracker-service
+registry.tumidanski/jtumidanski/home-hub-weather-service
+registry.tumidanski/jtumidanski/home-hub-workout-service
+registry.tumidanski/jtumidanski/home-hub-frontend
 ```
 
 Tags: `main`, `sha`. Ingress uses path prefixes.

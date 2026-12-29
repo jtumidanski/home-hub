@@ -2,7 +2,19 @@
 
 Base path: `/api/v1`
 
-All endpoints require a valid JWT. Tenant and household scoping is derived from JWT claims.
+All endpoints require a valid JWT.
+
+## Authorization
+
+Every request is checked against `account-service`: the user must belong to the selected tenant and household. The selection comes from the token's claims, or from the `X-Tenant-ID` and `X-Household-ID` headers where a claim is empty. API key (agent) tokens use their claims only, and a read-only one may call only `GET` and `HEAD`, plus `POST /recipes/parse`.
+
+| Status | Condition |
+|--------|-----------|
+| 401    | Missing or invalid `access_token` cookie |
+| 403    | `context_forbidden`: not a member, no tenant or household selected, malformed context header, or a read-only token used for a write |
+| 503    | `membership_unavailable`: the membership check failed |
+
+Recipes and meal plans of another household are answered as not found. Ingredients are shared by every household of the tenant.
 
 ## Endpoints
 
@@ -368,7 +380,8 @@ Manually resolve a recipe ingredient to a canonical ingredient.
 | Status | Condition |
 |--------|-----------|
 | 400 | ingredientId or canonicalIngredientId is not a valid UUID |
-| 404 | Recipe ingredient not found |
+| 404 | Recipe ingredient not found on this recipe |
+| 404 | Canonical ingredient not found in the tenant |
 | 500 | Internal error |
 
 ---
@@ -559,7 +572,7 @@ Partially update a canonical ingredient.
 
 ### DELETE `/ingredients/{id}`
 
-Delete a canonical ingredient. Nullifies all recipe ingredient references and sets them to unresolved.
+Delete a canonical ingredient. Nullifies all recipe ingredient references, in every household of the tenant, and sets them to unresolved. It runs in one transaction.
 
 **Parameters:**
 
@@ -573,7 +586,7 @@ Delete a canonical ingredient. Nullifies all recipe ingredient references and se
 
 | Status | Condition |
 |--------|-----------|
-| 409 | Ingredient is still referenced (when ErrHasReferences is returned) |
+| 404 | Ingredient not found |
 | 500 | Internal error |
 
 ---
@@ -600,6 +613,7 @@ Add an alias to a canonical ingredient.
 
 | Status | Condition |
 |--------|-----------|
+| 404 | Ingredient not found |
 | 409 | Alias conflicts with existing canonical name or alias |
 | 500 | Internal error |
 
@@ -623,6 +637,7 @@ Remove an alias from a canonical ingredient.
 | Status | Condition |
 |--------|-----------|
 | 400 | aliasId is not a valid UUID |
+| 404 | No such alias on this ingredient |
 | 500 | Internal error |
 
 ---
@@ -658,7 +673,7 @@ List recipe references for a canonical ingredient.
 
 ### POST `/ingredients/{id}/reassign`
 
-Reassign all recipe ingredient references from one canonical ingredient to another, then delete the source ingredient.
+Reassign all recipe ingredient references from one canonical ingredient to another, then delete the source ingredient and its aliases. All households of the tenant are covered, in one transaction.
 
 **Parameters:**
 
@@ -683,6 +698,8 @@ Reassign all recipe ingredient references from one canonical ingredient to anoth
 | Status | Condition |
 |--------|-----------|
 | 400 | targetIngredientId is not a valid UUID |
+| 400 | Source and target are the same ingredient |
+| 404 | Source or target ingredient not found |
 | 500 | Internal error |
 
 ---

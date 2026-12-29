@@ -30,3 +30,7 @@ every row is keyed by `(tenant_id, user_id)`.
   - isometric items contribute only to `itemCount`
   - region totals use the primary region only — secondary regions never contribute (prevents double-counting)
   - unit selection picks the user's most-used unit, ties broken to `lb` for weight and `mi` for distance
+
+## Access Control
+
+- Every public request passes the shared membership check before any processor runs. Data is scoped by tenant and user, with no household filter.

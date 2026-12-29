@@ -51,7 +51,7 @@ The model is immutable. Fields are private with getter methods. `WithCounts` ret
 | Get(id) | Returns a single list with item counts |
 | Create(tenantID, householdID, userID, name) | Creates a new active list |
 | Update(id, name) | Updates list name; rejects if archived |
-| Delete(id) | Hard-deletes a list |
+| Delete(listID, id) | Hard-deletes a list |
 | Archive(id) | Transitions list from active to archived |
 | Unarchive(id) | Transitions list from archived to active |
 | GetWithItems(id) | Returns a list with all its items |
@@ -124,9 +124,19 @@ A shopper can swap an item for a substitute at the store and later undo the swap
 |---|---|
 | GetByListID(listID) | Returns all items for a list, ordered by category sort order (nulls last), position, created_at |
 | Add(input) | Creates a new unchecked item; auto-assigns position if not provided |
-| Update(id, input) | Updates item fields; supports clearing category via `ClearCategory` flag |
+| Update(listID, id, input) | Updates item fields; supports clearing category via `ClearCategory` flag |
 | Delete(id) | Hard-deletes an item |
-| Check(id, checked) | Sets the checked state of an item |
+| Check(listID, id, checked) | Sets the checked state of an item |
 | UncheckAll(listID) | Bulk-unchecks all items for a list |
 | Substitute(listID, id, input) | Applies a substitution to an item scoped by list; snapshots originals on first substitution |
 | RemoveSubstitution(listID, id) | Restores the original name, quantity, and category of a substituted item |
+
+---
+
+## Access Control
+
+### Invariants
+
+- Every public request passes the shared membership check before any processor runs.
+- Database queries, updates and deletes on entities with a household column are restricted to the request's household, as well as its tenant. A list of another household is not found.
+- An item is read, changed or deleted only through the list that holds it.
