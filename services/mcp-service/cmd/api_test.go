@@ -16,6 +16,7 @@ import (
 	"github.com/sirupsen/logrus"
 
 	"github.com/jtumidanski/home-hub/services/mcp-service/internal/authn"
+	"github.com/jtumidanski/home-hub/services/mcp-service/internal/tools"
 )
 
 const (
@@ -61,9 +62,8 @@ func (f *fakeExchanger) keyID(key string) string {
 	return f.principals[key].KeyID.String()
 }
 
-// probeServer answers its one tool with its own name and the caller's key ID.
-func probeServer(name string) *mcp.Server {
-	s := newMCPServer()
+// addProbe adds to s a tool that answers with name and the caller's key ID.
+func addProbe(s *mcp.Server, name string) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{Name: "probe"},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 			p, ok := authn.FromContext(ctx)
@@ -81,7 +81,9 @@ func startService(t *testing.T, ex authn.Exchanger) string {
 	l := logrus.New()
 	l.SetOutput(io.Discard)
 	router := mux.NewRouter()
-	mountMCP(router, l, ex, []string{listedOrigin}, probeServer("read"), probeServer("full"))
+	// The service's own servers, so that the listen and cache tests cover them.
+	read, full := tools.NewServers(tools.Deps{}, "test")
+	mountMCP(router, l, ex, []string{listedOrigin}, addProbe(read, "read"), addProbe(full, "full"))
 	srv := httptest.NewServer(router)
 	t.Cleanup(srv.Close)
 	return srv.URL

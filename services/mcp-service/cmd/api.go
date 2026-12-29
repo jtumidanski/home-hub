@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -15,24 +14,6 @@ const (
 	mcpPath             = "/mcp"
 	maxRequestBodyBytes = 1 << 20
 )
-
-// newMCPServer returns an MCP server with no tools. It has no logger because
-// the SDK could log tool arguments.
-func newMCPServer() *mcp.Server {
-	return mcp.NewServer(
-		&mcp.Implementation{Name: "home-hub", Version: "1.0.0"},
-		&mcp.ServerOptions{
-			// By default the SDK advertises tools.listChanged, which lets
-			// subscriptions/listen hold a stream open forever, and logging,
-			// which no tool uses.
-			Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
-			// The tool list varies by key, and the SDK's default is public.
-			SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
-				c.CacheScope = "private"
-			},
-		},
-	)
-}
 
 // mountMCP serves MCP at /mcp. Every method is authenticated first; a key with
 // write access gets the full server and any other key the read server.

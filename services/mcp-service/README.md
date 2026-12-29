@@ -1,6 +1,6 @@
 # MCP Service
 
-Serves the Model Context Protocol over Streamable HTTP so that an AI agent can act for a Home Hub user with that user's API key. No tools are registered yet. The service has no database.
+Serves the Model Context Protocol over Streamable HTTP so that an AI agent can act for a Home Hub user with that user's API key. The service has no database.
 
 ## Endpoint
 
@@ -20,9 +20,18 @@ A request without an `Origin` header passes the origin check.
 
 The MCP SDK also answers 403 to a request that arrives on a loopback address with a `Host` that is not loopback.
 
+## Tools
+
+Read tools cover the connection, recipes, ingredients, categories, meal plans and shopping lists. There are no write tools yet. A tool calls the other services' public REST endpoints with the agent token, once and with a 10 second timeout.
+
+## Rate limit
+
+Each key may make 120 tool calls in any 60 seconds. A further call answers with a tool error that says how long to wait.
+
 ## External Dependencies
 
 - **Auth Service** — exchanges an API key for a short-lived agent token
+- **Account, Recipe, Category and Shopping Services** — answer the tools
 
 ## Configuration
 
@@ -31,8 +40,8 @@ The MCP SDK also answers 403 to a request that arrives on a loopback address wit
 | PORT                   | 8080                           | HTTP listen port |
 | INTERNAL_SERVICE_TOKEN | none, required                 | Authenticates the key exchange. A value that differs from `auth-service`'s makes every key look invalid |
 | AUTH_SERVICE_URL       | http://auth-service:8080       | Base URL of `auth-service` |
-| ACCOUNT_SERVICE_URL    | http://account-service:8080    | Base URL of `account-service`, not called yet |
-| RECIPE_SERVICE_URL     | http://recipe-service:8080     | Base URL of `recipe-service`, not called yet |
-| CATEGORY_SERVICE_URL   | http://category-service:8080   | Base URL of `category-service`, not called yet |
-| SHOPPING_SERVICE_URL   | http://shopping-service:8080   | Base URL of `shopping-service`, not called yet |
+| ACCOUNT_SERVICE_URL    | http://account-service:8080    | Base URL of `account-service` |
+| RECIPE_SERVICE_URL     | http://recipe-service:8080     | Base URL of `recipe-service` |
+| CATEGORY_SERVICE_URL   | http://category-service:8080   | Base URL of `category-service` |
+| SHOPPING_SERVICE_URL   | http://shopping-service:8080   | Base URL of `shopping-service` |
 | MCP_ALLOWED_ORIGINS    | empty                          | Comma-separated origins allowed to call `/mcp`, compared exactly. `*` is not a wildcard |
