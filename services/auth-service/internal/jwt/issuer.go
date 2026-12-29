@@ -14,7 +14,10 @@ import (
 	"github.com/jtumidanski/home-hub/shared/go/auth"
 )
 
-const accessTokenTTL = 15 * time.Minute
+const (
+	accessTokenTTL = 15 * time.Minute
+	agentTokenTTL  = 60 * time.Second
+)
 
 // ErrAgentToken is returned for a valid token that was issued to an agent.
 // auth-service's cookie-authenticated routes are for browser sessions only.
@@ -81,6 +84,36 @@ func (i *Issuer) Issue(userID uuid.UUID, email string, tenantID, householdID uui
 	token := jwtgo.NewWithClaims(jwtgo.SigningMethodRS256, claims)
 	token.Header["kid"] = i.kid
 	return token.SignedString(i.privateKey)
+}
+
+// IssueAgent creates a short-lived token for a request made with an API key. It
+// carries no email. expiresAt equals the token's exp claim.
+func (i *Issuer) IssueAgent(userID, tenantID, householdID, keyID uuid.UUID, accessLevel string) (string, time.Time, error) {
+	now := time.Now().UTC()
+	expiresAt := jwtgo.NewNumericDate(now.Add(agentTokenTTL))
+	claims := Claims{
+		RegisteredClaims: jwtgo.RegisteredClaims{
+			Issuer:    "home-hub-auth",
+			Subject:   userID.String(),
+			IssuedAt:  jwtgo.NewNumericDate(now),
+			ExpiresAt: expiresAt,
+			ID:        uuid.New().String(),
+		},
+		UserID:      userID,
+		TenantID:    tenantID,
+		HouseholdID: householdID,
+		TokenUse:    auth.TokenUseAgent,
+		APIKeyID:    keyID,
+		AccessLevel: accessLevel,
+	}
+
+	token := jwtgo.NewWithClaims(jwtgo.SigningMethodRS256, claims)
+	token.Header["kid"] = i.kid
+	signed, err := token.SignedString(i.privateKey)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return signed, expiresAt.UTC(), nil
 }
 
 // PublicKey returns the public key for JWKS exposure.

@@ -47,12 +47,14 @@ func main() {
 	}
 
 	// No WaitReady: login must not depend on account-service. Only key creation
-	// uses the checker, and it answers 503 until account-service is reachable.
+	// and key exchange use the checker, and they answer 503 until
+	// account-service is reachable.
 	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
 
 	server.New(l).
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
+			apikey.InitializeInternalRoutes(db, issuer, checker, cfg.InternalToken)(l, router)
 			mountAPI(router, l, checker, apiDeps{DB: db, Issuer: issuer, OIDC: cfg.OIDC})
 		}).
 		Run()

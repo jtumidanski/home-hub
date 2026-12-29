@@ -210,3 +210,45 @@ func TestExtractClaimsFromCookie_BrowserToken(t *testing.T) {
 		t.Errorf("unexpected claims: %+v", claims)
 	}
 }
+
+func TestIssueAgent(t *testing.T) {
+	issuer, err := NewIssuer(generateTestKey(t), "agent-kid")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	userID, tenantID, householdID, keyID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+
+	tokenStr, expiresAt, err := issuer.IssueAgent(userID, tenantID, householdID, keyID, auth.AccessRead)
+	if err != nil {
+		t.Fatalf("unexpected error issuing: %v", err)
+	}
+
+	claims := &Claims{}
+	token, err := jwtgo.ParseWithClaims(tokenStr, claims, func(*jwtgo.Token) (interface{}, error) {
+		return issuer.PublicKey(), nil
+	})
+	if err != nil {
+		t.Fatalf("failed to parse token: %v", err)
+	}
+	if token.Header["kid"] != "agent-kid" {
+		t.Errorf("kid %v", token.Header["kid"])
+	}
+	if claims.Issuer != "home-hub-auth" || claims.Subject != userID.String() {
+		t.Errorf("iss %q sub %q", claims.Issuer, claims.Subject)
+	}
+	if _, err := uuid.Parse(claims.ID); err != nil {
+		t.Errorf("jti %q", claims.ID)
+	}
+	if claims.UserID != userID || claims.TenantID != tenantID || claims.HouseholdID != householdID || claims.APIKeyID != keyID {
+		t.Errorf("unexpected IDs: %+v", claims)
+	}
+	if claims.TokenUse != auth.TokenUseAgent || claims.AccessLevel != auth.AccessRead || claims.Email != "" {
+		t.Errorf("token_use %q access_level %q email %q", claims.TokenUse, claims.AccessLevel, claims.Email)
+	}
+	if got := claims.ExpiresAt.Sub(claims.IssuedAt.Time); got != time.Minute {
+		t.Errorf("lifetime %v, want 60s", got)
+	}
+	if !expiresAt.Equal(claims.ExpiresAt.Time) || expiresAt.Location() != time.UTC || expiresAt.Nanosecond() != 0 {
+		t.Errorf("expiresAt %v, exp claim %v", expiresAt, claims.ExpiresAt.Time)
+	}
+}

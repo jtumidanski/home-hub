@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	"github.com/jtumidanski/home-hub/shared/go/database"
 )
@@ -12,6 +13,14 @@ import (
 func getByIDAndUser(id, userID uuid.UUID) database.EntityProvider[Entity] {
 	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
 		return db.Where("id = ? AND user_id = ?", id, userID)
+	})
+}
+
+// getByHash finds a key by the hash of its raw value. GORM's logger is silenced
+// because it prints statements with their values, also for a missing record.
+func getByHash(hash string) database.EntityProvider[Entity] {
+	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
+		return db.Session(&gorm.Session{Logger: logger.Discard}).Where("key_hash = ?", hash)
 	})
 }
 

@@ -23,3 +23,12 @@ func revoke(db *gorm.DB, id, userID uuid.UUID, now time.Time) (bool, error) {
 		Updates(map[string]any{"revoked_at": now, "updated_at": now})
 	return res.RowsAffected > 0, res.Error
 }
+
+// touchLastUsed sets last_used_at to now if it is empty or older than interval.
+// The condition is in the statement, so concurrent requests write once, and
+// UpdateColumn leaves updated_at alone.
+func touchLastUsed(db *gorm.DB, id uuid.UUID, now time.Time, interval time.Duration) error {
+	return db.Model(&Entity{}).
+		Where("id = ? AND (last_used_at IS NULL OR last_used_at < ?)", id, now.Add(-interval)).
+		UpdateColumn("last_used_at", now).Error
+}
