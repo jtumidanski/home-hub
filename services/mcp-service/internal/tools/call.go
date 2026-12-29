@@ -56,26 +56,14 @@ func wrap[In any](d Def, deps Deps, h func(context.Context, Deps, In) (any, erro
 			out = nil
 		}
 
+		logDownstreamFailure(deps, d.Name, requestID, principal.KeyID.String(), err)
 		if d.Write {
 			outcome := "ok"
 			if err != nil {
 				outcome = "error"
 			}
-			ids := Targets{}
-			if targets != nil {
-				ids = targets(in, out)
-			}
-			deps.Log.WithFields(logrus.Fields{
-				"request_id":   requestID,
-				"key_id":       principal.KeyID.String(),
-				"user_id":      principal.UserID.String(),
-				"tenant_id":    principal.TenantID.String(),
-				"household_id": principal.HouseholdID.String(),
-				"tool":         d.Name,
-				"targets":      ids,
-				"outcome":      outcome,
-				"duration_ms":  deps.now().Sub(start).Milliseconds(),
-			}).Info("mcp_write")
+			ids := targetsOf(deps, d.Name, requestID, targets, in, out)
+			logWrite(ctx, deps, d, ids, outcome, deps.now().Sub(start))
 		}
 
 		if err != nil {
@@ -83,6 +71,18 @@ func wrap[In any](d Def, deps Deps, h func(context.Context, Deps, In) (any, erro
 		}
 		return result, nil, nil
 	}
+}
+
+// logDownstreamFailure warns when a service failed or could not be reached. It
+// logs no URL, message or cause, any of which can hold an argument.
+func logDownstreamFailure(deps Deps, tool, requestID, keyID string, err error) {
+	var failed *downstream.Error
+	if !errors.As(err, &failed) || (failed.Status != 0 && failed.Status < http.StatusInternalServerError) {
+		return
+	}
+	deps.Log.WithFields(logrus.Fields{
+		"request_id": requestID, "key_id": keyID, "tool": tool, "status": failed.Status,
+	}).Warn("downstream request failed")
 }
 
 // recovered runs h and turns a panic into an error. The panic value is not
@@ -149,6 +149,14 @@ func list(res downstream.Result, err error) (any, error) {
 		items = []any{}
 	}
 	return listResult{Items: items, Meta: res.Meta}, nil
+}
+
+// remove deletes the resource at target, whose ID is id.
+func remove(ctx context.Context, d Deps, target, id string) (any, error) {
+	if _, err := d.API.Do(ctx, downstream.Request{Method: http.MethodDelete, URL: target}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"id": id, "deleted": true}, nil
 }
 
 // getOne and getList read one resource or a list from target.

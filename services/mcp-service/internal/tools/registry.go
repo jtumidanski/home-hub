@@ -47,8 +47,9 @@ type Def struct {
 }
 
 // define completes d with the handler of a tool whose input is In. targets
-// names what a write acted on; it receives a nil result when the call failed,
-// and may itself be nil.
+// names what a write acted on; it receives the input as sent and a nil result
+// when the call failed, and may itself be nil. Only the IDs it returns are
+// logged.
 func define[In any](d Def, h func(context.Context, Deps, In) (any, error), targets func(In, any) Targets) Def {
 	d.register = func(s *mcp.Server, deps Deps) {
 		closedWorld, destructive := false, d.Destructive
@@ -74,6 +75,9 @@ func All() []Def {
 		categoryReadTools(),
 		planReadTools(),
 		shoppingReadTools(),
+		recipeWriteTools(),
+		ingredientWriteTools(),
+		categoryWriteTools(),
 	)
 }
 

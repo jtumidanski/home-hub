@@ -91,3 +91,30 @@ func requireText(field, value string) error {
 	}
 	return nil
 }
+
+// errNoFields refuses an update that would change nothing.
+const errNoFields = inputError("no fields to update")
+
+// optionalText is a text input of an update tool.
+type optionalText struct {
+	field string
+	value *string
+}
+
+// refuseBlank refuses a supplied blank value. The services would ignore it
+// without saying so.
+func refuseBlank(fields ...optionalText) error {
+	for _, f := range fields {
+		if f.value != nil && strings.TrimSpace(*f.value) == "" {
+			return inputError(f.field + " cannot be cleared; omit it to leave it unchanged")
+		}
+	}
+	return nil
+}
+
+// setAttr sets the attribute name when value was supplied.
+func setAttr[T any](attributes map[string]any, name string, value *T) {
+	if value != nil {
+		attributes[name] = *value
+	}
+}

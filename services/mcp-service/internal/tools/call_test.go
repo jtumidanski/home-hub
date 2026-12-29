@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,8 @@ func (l *countingLimiter) Allow(key uuid.UUID, now time.Time) (bool, time.Durati
 	return l.Limiter.Allow(key, now)
 }
 
+const targetID = "0b0e7f3e-8d0a-4f4e-9a1c-2f6a1f0d9b11"
+
 type fixture struct {
 	t          *testing.T
 	session    *mcp.ClientSession
@@ -45,6 +48,9 @@ type fixture struct {
 	downstream int
 	// behavior is what the fake tool does after its downstream call.
 	behavior func() (any, error)
+	// targets is what the fake tool's targets function returns or does.
+	targets func(in fakeInput, out any) Targets
+	value   string // the argument of the next call
 }
 
 // newFixture serves a fake write tool on the full server, whatever the
@@ -62,6 +68,14 @@ func newFixture(t *testing.T, accessLevel string) *fixture {
 		limiter:  &countingLimiter{Limiter: ratelimit.NewSlidingWindow(120, time.Minute)},
 		hook:     hook,
 		behavior: func() (any, error) { return map[string]any{"done": true}, nil },
+		value:    "ARGUMENT-MARKER",
+		targets: func(_ fakeInput, out any) Targets {
+			ids := Targets{"id": targetID}
+			if out != nil {
+				ids["result_id"] = targetID
+			}
+			return ids
+		},
 	}
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.downstream++
@@ -78,7 +92,7 @@ func newFixture(t *testing.T, accessLevel string) *fixture {
 			}
 			return f.behavior()
 		},
-		func(in fakeInput, out any) Targets { return Targets{"id": "t1", "has_result": out != nil} },
+		func(in fakeInput, out any) Targets { return f.targets(in, out) },
 	)
 	_, full := newServers(Deps{
 		API:     downstream.New(nil),
@@ -111,7 +125,7 @@ func newFixture(t *testing.T, accessLevel string) *fixture {
 func (f *fixture) call() (string, bool) {
 	f.t.Helper()
 	res, err := f.session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "fake_write", Arguments: map[string]any{"value": "ARGUMENT-MARKER"},
+		Name: "fake_write", Arguments: map[string]any{"value": f.value},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -253,8 +267,81 @@ func TestWriteLog(t *testing.T) {
 				}
 			}
 			targets, ok := e.Data["targets"].(Targets)
-			if !ok || targets["id"] != "t1" || targets["has_result"] != tc.result {
+			if !ok || targets["id"] != targetID || (targets["result_id"] != nil) != tc.result {
 				t.Errorf("targets = %v", e.Data["targets"])
+			}
+		})
+	}
+}
+
+func TestDownstreamFailureWarning(t *testing.T) {
+	for _, status := range []int{0, 500} {
+		f := newFixture(t, "read_write")
+		f.behavior = func() (any, error) { return nil, &downstream.Error{Status: status, Message: "MESSAGE-MARKER"} }
+
+		f.call()
+
+		entries := f.hook.AllEntries()
+		if len(entries) != 2 || entries[0].Message != "downstream request failed" || entries[1].Message != "mcp_write" {
+			t.Fatalf("status %d: entries = %v", status, entries)
+		}
+		want := logrus.Fields{"request_id": "req-1", "key_id": f.principal.KeyID.String(), "tool": "fake_write", "status": status}
+		if entries[0].Level != logrus.WarnLevel || !reflect.DeepEqual(entries[0].Data, want) {
+			t.Errorf("status %d: %s %v", status, entries[0].Level, entries[0].Data)
+		}
+	}
+}
+
+func TestTargetsHoldOnlyIDs(t *testing.T) {
+	f := newFixture(t, "read_write")
+	f.value = "ID-MARKER"
+	f.targets = func(in fakeInput, _ any) Targets {
+		return Targets{
+			"id": in.Value, "good": targetID, "upper": strings.ToUpper(targetID), "urn": "urn:uuid:" + targetID,
+			"list": []string{targetID, in.Value}, "none": []string{in.Value}, "number": 7,
+			"nested": map[string]any{"v": in.Value}, "any": []any{targetID},
+		}
+	}
+
+	f.call()
+
+	want := Targets{"good": targetID, "list": []string{targetID}}
+	if got := f.onlyEntry().Data["targets"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("targets = %#v", got)
+	}
+}
+
+func TestPanickingTargetsKeepsTheResult(t *testing.T) {
+	for name, fails := range map[string]bool{"success": false, "failure": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "read_write")
+			if fails {
+				f.behavior = func() (any, error) { return nil, &downstream.Error{Status: 409, Message: "taken"} }
+			}
+			f.targets = func(fakeInput, any) Targets { panic("PANIC-MARKER") }
+
+			text, isError := f.call()
+
+			want := `{"done":true}`
+			if fails {
+				want = "409: taken"
+			}
+			if text != want || isError != fails {
+				t.Fatalf("got %v %q", isError, text)
+			}
+			var written bool
+			for _, e := range f.hook.AllEntries() {
+				line, err := e.String()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Contains(line, "MARKER") {
+					t.Fatalf("log holds content: %s", line)
+				}
+				written = written || e.Message == "mcp_write"
+			}
+			if !written {
+				t.Fatal("no write entry")
 			}
 		})
 	}
