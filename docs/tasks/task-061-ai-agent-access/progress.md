@@ -127,3 +127,38 @@ Task 11: complete (commits ebac8f1..ae69359)
 Task 11: gate PASS (ebac8f1..ae69359, --quick). last-gated-commit ae69359
 Note: for Task 12, generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-11-brief.md`. Adoption examples: `services/{recipe,shopping,package}-service/cmd/`. The seven services do not use the household filter. After Task 12, `LegacyMiddleware` must be gone.
 Handoff after Task 11 (4 tasks completed this session)
+Agent: Task 12 type=task-implementer model=sonnet status=DONE commit=818b3d5
+Agent: Task 12 type=task-reviewer model=sonnet verdict=APPROVED caused-fix=no
+Task 12: minor (deferred): startup wiring in main.go (token check, WaitReady, goroutine order) has no automated test in any service
+Task 12: complete (commits 5bb539b..818b3d5)
+Task 12: gate PASS (ae69359..818b3d5, --quick). last-gated-commit 818b3d5
+Agent: Task 13 type=task-implementer model=sonnet status=DONE commit=6b0f579
+Agent: Task 13 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 13: gate PASS (818b3d5..6b0f579, --quick). last-gated-commit 6b0f579
+Task 13: minor (deferred): no test pins that user.Processor.LockByID uses the locking query; the row lock was not run against Postgres
+Task 13: minor (deferred): the create response has nanosecond timestamps, a later list has microseconds
+Task 13: minor (deferred): a key name containing NUL passes validation and probably gives 500 on Postgres instead of 400
+Task 13: minor (deferred): the list and revoke handlers take a membership checker they do not use
+Task 13: complete (commits 818b3d5..6b0f579)
+Agent: Task 14 type=task-implementer model=sonnet status=DONE commit=d298d2c
+Agent: Task 14 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 14: gate PASS (6b0f579..d298d2c, --quick). last-gated-commit d298d2c
+Task 14: minor (deferred): only the oversized-body 401 of the exchange carries `Connection: close`; status and body are identical
+Task 14: minor (deferred): exchange logs have no request_id or trace_id; the account-service internal route does the same
+Task 14: minor (deferred): no test covers mounting of the internal route in auth-service cmd/main.go
+Task 14: complete (commits 6b0f579..d298d2c)
+Ruling: the controller runs Task 15's `go test -race` and docker build, not the implementer — Step 4c forbids both in an implementer — no cost.
+Agent: Task 15 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=d8bf369
+Ruling: Task 16 makes `authn.Middleware` remove the `Authorization` header before the SDK handler and tests it — the SDK gives tool handlers the request headers, so the raw key would be one log line away — a two-line revert if wrong.
+Agent: Task 15 type=task-reviewer model=sonnet verdict=CHANGES_REQUIRED caused-fix=yes
+Agent: Task 15 type=task-implementer model=sonnet status=DONE commit=5dc97a2
+Agent: Task 15 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 15: fix round 1/5 (1 addressed, 0 open; commits d8bf369..5dc97a2)
+Task 15: gate PASS (d298d2c..d8bf369, --quick); `go test -race` and docker build PASS at d8bf369
+Task 15: fix gate not reconciled; last-gated-commit d8bf369
+Note: the `Authorization` removal ruled for Task 16 landed in Task 15's fix round (5dc97a2). Task 16 has nothing to do for it.
+Note: for Tasks 16 to 18, register tools only. Prompts or resources would bring back the endless listen stream, because the SDK then advertises `listChanged`; `Capabilities` in `mcp-service/cmd/api.go` would need explicit entries.
+Task 15: minor (deferred to Task 22): mcp-service README.md:7 says responses are plain JSON; `subscriptions/listen` answers as an event stream and closes
+Task 15: complete (commits d298d2c..5dc97a2)
+Note: for Task 16, generate the brief with `tools/task-brief.sh`, then append patterns and constraints as in `.superpowers/sdd/plan/task-15-brief.md`. The limiter exists in `internal/ratelimit` and is not wired yet.
+Handoff after Task 15 (gate d8bf369..5dc97a2 unreconciled)
