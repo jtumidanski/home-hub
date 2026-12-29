@@ -87,11 +87,16 @@ func ingredientWriteTools() []Def {
 			Description: "Puts up to 200 ingredients in one category. Unknown ingredient IDs are ignored, so the " +
 				"result counts the IDs requested, not the ingredients changed. " + sharedNotice,
 		}, categorizeIngredients, func(in categorizeIngredientsInput, _ any) Targets {
-			ids := make([]string, len(in.IngredientIDs))
-			for i, id := range in.IngredientIDs {
-				ids[i] = canonicalID(id)
+			t := Targets{"category_id": canonicalID(in.CategoryID)}
+			// A list refused for its size would make the log line unbounded.
+			if len(in.IngredientIDs) <= maxBulkIngredients {
+				ids := make([]string, len(in.IngredientIDs))
+				for i, id := range in.IngredientIDs {
+					ids[i] = canonicalID(id)
+				}
+				t["ingredient_ids"] = ids
 			}
-			return Targets{"ingredient_ids": ids, "category_id": canonicalID(in.CategoryID)}
+			return t
 		}),
 		define(Def{
 			Name:        "add_ingredient_alias",
@@ -112,7 +117,8 @@ func ingredientWriteTools() []Def {
 			Name:        "delete_ingredient",
 			Write:       true,
 			Destructive: true,
-			Description: "Permanently deletes an ingredient. " + sharedNotice,
+			Description: "Permanently deletes an ingredient. Recipe lines that use it lose their link and become " +
+				"unresolved, and its aliases are deleted. " + sharedNotice,
 		}, deleteIngredient, func(in ingredientInput, _ any) Targets {
 			return Targets{"ingredient_id": canonicalID(in.IngredientID)}
 		}),

@@ -132,11 +132,27 @@ func TestWriteLog_FieldsAndNoContent(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, secret := range []string{"MARKER", p.Token, "hh_"} {
-				if strings.Contains(line, secret) {
+				if strings.Contains(strings.ToUpper(line), strings.ToUpper(secret)) {
 					t.Errorf("log holds %q: %s", secret, line)
 				}
 			}
 		})
+	}
+}
+
+// A list refused for its size is not logged, so that the line stays bounded.
+func TestWriteLog_RefusedBulkListIsOmitted(t *testing.T) {
+	ids := make([]string, 201)
+	for i := range ids {
+		ids[i] = id1
+	}
+	h := toolstest.New(t, "read_write")
+
+	h.Call("categorize_ingredients", map[string]any{"ingredient_ids": ids, "category_id": id2})
+
+	logs := h.Logs()
+	if len(logs) != 1 || !reflect.DeepEqual(logs[0].Data["targets"], tools.Targets{"category_id": id2}) {
+		t.Fatalf("entries = %v", logs)
 	}
 }
 

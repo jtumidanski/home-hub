@@ -5,12 +5,14 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/jtumidanski/home-hub/services/mcp-service/internal/downstream"
 )
 
 type plannerConfigInput struct {
-	Classification     *string `json:"classification,omitempty" jsonschema:"classification tag, such as dinner"`
+	Classification     *string `json:"classification,omitempty" jsonschema:"classification tag, such as dinner; on update an empty string clears it"`
 	ServingsYield      *int    `json:"servings_yield,omitempty" jsonschema:"servings the planner counts for one cooking"`
 	EatWithinDays      *int    `json:"eat_within_days,omitempty" jsonschema:"days within which leftovers are eaten"`
 	MinGapDays         *int    `json:"min_gap_days,omitempty" jsonschema:"minimum days before the recipe is planned again"`
@@ -39,8 +41,28 @@ type recipeFields struct {
 	PrepTimeMinutes *int                `json:"prep_time_minutes,omitempty" jsonschema:"preparation time in minutes"`
 	CookTimeMinutes *int                `json:"cook_time_minutes,omitempty" jsonschema:"cooking time in minutes"`
 	SourceURL       *string             `json:"source_url,omitempty" jsonschema:"web address the recipe came from"`
-	Tags            []string            `json:"tags,omitempty" jsonschema:"tags; on update they replace all tags and an empty list removes them"`
+	Tags            []string            `json:"tags,omitempty" jsonschema:"tags, stored in lower case; on update they replace all tags and an empty list removes them"`
 	PlannerConfig   *plannerConfigInput `json:"planner_config,omitempty" jsonschema:"meal planner settings"`
+}
+
+// normalizeTags trims, lower-cases and de-duplicates the tags as recipe-service
+// does on create; its update stores them as sent, and a duplicate fails halfway
+// through. A nil or empty list is left as it is.
+func (f *recipeFields) normalizeTags() error {
+	if len(f.Tags) == 0 {
+		return nil
+	}
+	var tags []string
+	for _, t := range f.Tags {
+		if t = strings.ToLower(strings.TrimSpace(t)); t != "" && !slices.Contains(tags, t) {
+			tags = append(tags, t)
+		}
+	}
+	if tags == nil {
+		return inputError("tags holds only blank values; send an empty list to remove all tags")
+	}
+	f.Tags = tags
+	return nil
 }
 
 // attributes returns the supplied fields, without the planner settings.
@@ -90,8 +112,9 @@ func recipeWriteTools() []Def {
 		define(Def{
 			Name:  "update_recipe",
 			Write: true,
-			Description: "Changes a recipe. Omitted fields stay unchanged, and text fields cannot be cleared. Send " +
-				"tags and source in separate calls. planner_config fields are merged into the current settings.",
+			Description: "Changes a recipe. Omitted fields stay unchanged, and title, description, source and " +
+				"source_url cannot be cleared. Send tags and source in separate calls. planner_config fields are " +
+				"merged into the current settings, and planner_config.classification \"\" clears it.",
 		}, updateRecipe, func(in updateRecipeInput, _ any) Targets {
 			return Targets{"recipe_id": canonicalID(in.RecipeID)}
 		}),
@@ -140,12 +163,20 @@ func createRecipe(ctx context.Context, d Deps, in createRecipeInput) (any, error
 	if err := requireText("source", in.Source); err != nil {
 		return nil, err
 	}
+	if err := in.normalizeTags(); err != nil {
+		return nil, err
+	}
 	attributes := in.attributes()
 	attributes["title"], attributes["source"] = in.Title, in.Source
 	if len(in.Tags) == 0 {
 		delete(attributes, "tags")
 	}
-	if config := in.PlannerConfig.attributes(); len(config) > 0 {
+	config := in.PlannerConfig.attributes()
+	// There is nothing to clear on a new recipe.
+	if c := in.PlannerConfig; c != nil && c.Classification != nil && strings.TrimSpace(*c.Classification) == "" {
+		delete(config, "classification")
+	}
+	if len(config) > 0 {
 		attributes["plannerConfig"] = config
 	}
 	return one(d.API.Do(ctx, downstream.Request{
@@ -165,6 +196,9 @@ func updateRecipe(ctx context.Context, d Deps, in updateRecipeInput) (any, error
 		optionalText{"title", in.Title}, optionalText{"description", in.Description},
 		optionalText{"source", in.Source}, optionalText{"source_url", in.SourceURL},
 	); err != nil {
+		return nil, err
+	}
+	if err := in.normalizeTags(); err != nil {
 		return nil, err
 	}
 	attributes := in.attributes()

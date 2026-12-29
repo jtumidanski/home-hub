@@ -91,6 +91,21 @@ func writeCases() []writeCase {
 		updateRecipe("update_recipe prep", map[string]any{"prep_time_minutes": 3}, `{"prepTimeMinutes":3}`),
 		updateRecipe("update_recipe cook", map[string]any{"cook_time_minutes": 4}, `{"cookTimeMinutes":4}`),
 		updateRecipe("update_recipe tags", map[string]any{"tags": []string{"a"}}, `{"tags":["a"]}`),
+		updateRecipe("update_recipe normalized tags",
+			map[string]any{"tags": []string{" Soup ", "soup", "", "A", "a", "  "}}, `{"tags":["soup","a"]}`),
+		{
+			"create_recipe normalized tags", "create_recipe",
+			map[string]any{"title": "Soup", "source": "s", "tags": []string{"B", " b", " "},
+				"planner_config": map[string]any{"classification": " ", "min_gap_days": 2}},
+			"recipe", http.MethodPost, "/api/v1/recipes",
+			post("recipes", `{"title":"Soup","source":"s","tags":["b"],"plannerConfig":{"minGapDays":2}}`), 201, recipe, recipeOut,
+		},
+		{
+			"create_recipe blank classification only", "create_recipe",
+			map[string]any{"title": "Soup", "source": "s", "planner_config": map[string]any{"classification": ""}},
+			"recipe", http.MethodPost, "/api/v1/recipes",
+			post("recipes", `{"title":"Soup","source":"s"}`), 201, recipe, recipeOut,
+		},
 		updateRecipe("update_recipe clear tags", map[string]any{"tags": []string{}}, `{"tags":[]}`),
 		updateRecipe("update_recipe null tags", map[string]any{"title": "New", "tags": nil, "planner_config": map[string]any{}}, `{"title":"New"}`),
 		{
@@ -254,9 +269,34 @@ func TestCatalogWriteRegistry(t *testing.T) {
 		"update_ingredient":         "Omitted fields stay unchanged",
 		"update_category":           "Omitted fields stay unchanged",
 		"resolve_recipe_ingredient": sharedSentence,
+		"delete_ingredient":         "lose their link and become unresolved, and its aliases are deleted",
+		"delete_category":           "are not moved, so categorize them again first or afterwards",
 	} {
 		if !strings.Contains(descriptions[name], fragment) {
 			t.Errorf("%s: description lacks %q", name, fragment)
+		}
+	}
+}
+
+// An empty classification clears the stored one, and the description says so.
+func TestUpdateRecipe_ClearsClassification(t *testing.T) {
+	path := "/api/v1/recipes/" + id1
+	h := toolstest.New(t, "read_write")
+	h.Handle("recipe", "GET "+path, 200, single("recipes", `{"plannerConfig":{"classification":"lunch","minGapDays":7}}`))
+	h.Handle("recipe", "PATCH "+path, 200, single("recipes", `{"title":"Soup"}`))
+
+	text, isError := h.Call("update_recipe", map[string]any{
+		"recipe_id": id1, "planner_config": map[string]any{"classification": ""},
+	})
+
+	if isError {
+		t.Fatalf("tool error: %s", text)
+	}
+	wantJSON(t, h.Requests()[1].Body, `{"data":{"type":"recipes","id":"`+id1+
+		`","attributes":{"plannerConfig":{"classification":"","minGapDays":7}}}}`)
+	for _, tool := range h.Tools() {
+		if tool.Name == "update_recipe" && !strings.Contains(tool.Description, "planner_config.classification \"\" clears it") {
+			t.Errorf("description %q", tool.Description)
 		}
 	}
 }
@@ -333,6 +373,7 @@ func TestCatalogWriteRefusals(t *testing.T) {
 		return out
 	}
 	noFields := "no fields to update"
+	blankTags := "tags holds only blank values; send an empty list to remove all tags"
 	cleared := func(field string) string { return field + " cannot be cleared; omit it to leave it unchanged" }
 	empty := func(field string) string { return field + " must not be empty" }
 	type refusal struct {
@@ -368,6 +409,8 @@ func TestCatalogWriteRefusals(t *testing.T) {
 		{"create_recipe", map[string]any{"title": " ", "source": "s"}, empty("title")},
 		{"create_recipe", map[string]any{"title": "t", "source": ""}, empty("source")},
 		{"create_ingredient", map[string]any{"name": " "}, empty("name")},
+		{"create_recipe", map[string]any{"title": "t", "source": "s", "tags": []string{" ", ""}}, blankTags},
+		{"update_recipe", map[string]any{"recipe_id": id1, "tags": []string{"\t"}}, blankTags},
 		{"create_category", map[string]any{"name": ""}, empty("name")},
 		{"add_ingredient_alias", map[string]any{"ingredient_id": id1, "name": "  "}, empty("name")},
 		{"delete_recipe", map[string]any{"recipe_id": "x"}, "recipe_id must be a valid ID"},

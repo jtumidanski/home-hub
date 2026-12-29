@@ -42,7 +42,8 @@ func categoryWriteTools() []Def {
 			Name:        "delete_category",
 			Write:       true,
 			Destructive: true,
-			Description: "Deletes an ingredient category. " + sharedNotice,
+			Description: "Deletes an ingredient category. Ingredients in it are not moved, so " +
+				"categorize them again first or afterwards. " + sharedNotice,
 		}, deleteCategory, func(in categoryInput, _ any) Targets {
 			return Targets{"category_id": canonicalID(in.CategoryID)}
 		}),
