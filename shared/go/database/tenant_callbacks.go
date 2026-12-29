@@ -47,32 +47,44 @@ func RegisterTenantCallbacks(l *logrus.Logger, db *gorm.DB) {
 		db.Statement.Where("tenant_id = ?", t.Id())
 	}
 
-	if err := db.Callback().Query().Before("gorm:query").Register("tenant:query", callback); err != nil {
-		l.WithError(err).Warn("failed to register tenant query callback")
+	registerFilterCallbacks(l, db, "tenant", callback)
+}
+
+// registerFilterCallbacks registers callback as <name>:query, <name>:update and
+// <name>:delete, ahead of the GORM operation it filters.
+func registerFilterCallbacks(l logrus.FieldLogger, db *gorm.DB, name string, callback func(db *gorm.DB)) {
+	if err := db.Callback().Query().Before("gorm:query").Register(name+":query", callback); err != nil {
+		l.WithError(err).Warnf("failed to register %s query callback", name)
 	}
-	if err := db.Callback().Update().Before("gorm:update").Register("tenant:update", callback); err != nil {
-		l.WithError(err).Warn("failed to register tenant update callback")
+	if err := db.Callback().Update().Before("gorm:update").Register(name+":update", callback); err != nil {
+		l.WithError(err).Warnf("failed to register %s update callback", name)
 	}
-	if err := db.Callback().Delete().Before("gorm:delete").Register("tenant:delete", callback); err != nil {
-		l.WithError(err).Warn("failed to register tenant delete callback")
+	if err := db.Callback().Delete().Before("gorm:delete").Register(name+":delete", callback); err != nil {
+		l.WithError(err).Warnf("failed to register %s delete callback", name)
 	}
 }
 
-func hasTenantIDField(db *gorm.DB) bool {
-	if db.Statement.Model == nil && db.Statement.Dest == nil {
-		return false
-	}
-
+// statementStructType returns the struct type a statement operates on, taken
+// from its Model or else its Dest, with pointers and slices unwrapped.
+func statementStructType(db *gorm.DB) (reflect.Type, bool) {
 	target := db.Statement.Model
 	if target == nil {
 		target = db.Statement.Dest
+	}
+	if target == nil {
+		return nil, false
 	}
 
 	t := reflect.TypeOf(target)
 	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
 		t = t.Elem()
 	}
-	if t.Kind() != reflect.Struct {
+	return t, t.Kind() == reflect.Struct
+}
+
+func hasTenantIDField(db *gorm.DB) bool {
+	t, ok := statementStructType(db)
+	if !ok {
 		return false
 	}
 

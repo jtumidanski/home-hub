@@ -42,7 +42,8 @@ type Config struct {
 type Option func(*connectOptions)
 
 type connectOptions struct {
-	migrations []func(*gorm.DB) error
+	migrations      []func(*gorm.DB) error
+	householdFilter bool
 }
 
 // SetMigrations registers migration functions to run on startup.
@@ -105,6 +106,9 @@ func Connect(l *logrus.Logger, cfg Config, opts ...Option) *gorm.DB {
 	}
 
 	RegisterTenantCallbacks(l, db)
+	if o.householdFilter {
+		RegisterHouseholdCallbacks(l, db)
+	}
 
 	for _, migrate := range o.migrations {
 		if err := migrate(db); err != nil {
