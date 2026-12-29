@@ -70,3 +70,31 @@ Task 4: complete (commits adf7f3e..84b1641)
 Note: `go.work.sum` has two added checksum lines, written by the Go toolchain in workspace mode. It is left uncommitted; commit it with Task 15, which edits `go.work`.
 Note: briefs come from `tools/task-brief.sh`, then `**Files:**` becomes `### Files`, and patterns plus the plan's Global Constraints are appended. Reports and reviews are in `.superpowers/sdd/plan/`.
 Handoff after Task 4 (4 tasks completed this session)
+Agent: Task 5 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=b3b27e4
+Agent: Task 5 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 5: gate PASS (84b1641..b3b27e4, --quick). last-gated-commit b3b27e4
+Ruling: `owner` becomes a valid invitation role — the plan's table lets an owner invite an owner, which returned 422 before — a one-line revert if wrong.
+Task 5: minor (deferred to Task 22): account-service docs/domain.md:256 lists the old invitation roles
+Task 5: minor (deferred): PATCH /memberships stores any non-empty role, POST returns 422 for an unknown one
+Task 5: minor (deferred, predates branch): an invitation with an empty email inserts a row before returning 400
+Task 5: minor (deferred): the tenant condition in getMembersByHousehold is untested (Postgres-only SQL); no household test for checker failure = 500
+Task 5: minor (deferred, predates branch): POST /memberships accepts a user from another tenant, invitation accept does not
+Task 5: complete (commits 2b6fa22..b3b27e4)
+Ruling: `UpdateRequest` for preferences gains the `activeHousehold` relationship — the UI already sends it and gets 400 today, and Task 6 names both forms — no cost.
+Agent: Task 6 type=task-implementer model=sonnet status=DONE_WITH_CONCERNS commit=7b3bb4d
+Agent: Task 6 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Ruling: "validate every field before writing any" (Task 6) binds the preference update, not the retention category patch — it stands beside the preference rule and the retention behavior predates the branch — a small validation pass if wrong.
+Task 6: minor (deferred, predates branch): retention PATCH can write some categories before returning 400 for another
+Task 6: minor (deferred): no test checks the RunScope that GET /retention-runs passes to ListRuns
+Task 6: minor (deferred to Task 22): account-service docs/rest.md:380 lacks the new 403 and 404 for PATCH /preferences/{id}
+Task 6: complete (commits b3b27e4..7b3bb4d)
+Task 6: gate PASS (b3b27e4..7b3bb4d, --quick). last-gated-commit 7b3bb4d
+Agent: Task 7 type=task-implementer model=sonnet status=DONE commit=9f89997
+Agent: Task 7 type=task-reviewer model=sonnet verdict=APPROVED_WITH_FINDINGS caused-fix=no
+Task 7: minor (deferred): the doc comment omits that Save on a slice is always an unfiltered upsert
+Task 7: minor (deferred): a named `gorm:"embedded"` field holding a household-owned struct is not detected
+Task 7: minor (deferred, same as the tenant filter): a chained `.Or(...)` escapes both filters; the four target services have no `.Or(` calls
+Task 7: complete (commits 7b3bb4d..9f89997)
+Note: for Tasks 8 to 11, confirmed against GORM 1.31.2: `Save` on a row the filter excludes falls back to an unfiltered upsert, and `Scan`, `Row` and `Rows` skip the filter. Each brief must list the service's `Save` and `Scan` calls.
+Note: the Task 8 brief is finished in `.superpowers/sdd/plan/task-8-brief.md`, with patterns and constraints. Do not regenerate it; dispatch it.
+Handoff after Task 7 (gate 7b3bb4d..9f89997 unreconciled)
