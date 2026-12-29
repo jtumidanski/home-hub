@@ -2,6 +2,7 @@ package ingredient
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	database "github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -61,9 +63,11 @@ func TestProcessorIntegration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := setupTestDB(t)
 			l, _ := test.NewNullLogger()
-			proc := NewProcessor(l, context.Background(), db)
+			tenantID := uuid.New()
+			ctx := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, uuid.New(), uuid.New()))
+			proc := NewProcessor(l, ctx, db)
 
-			m, err := proc.Create(uuid.New(), tt.createName, tt.displayName, tt.unitFamily, nil)
+			m, err := proc.Create(tenantID, tt.createName, tt.displayName, tt.unitFamily, nil)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error, got nil")
@@ -145,6 +149,8 @@ func TestGetIngredientRecipesIncludesRecipeName(t *testing.T) {
 	}
 	if err := db.Exec(`CREATE TABLE recipe_ingredients (
 		id text primary key,
+		tenant_id text not null,
+		household_id text not null,
 		recipe_id text not null,
 		canonical_ingredient_id text,
 		raw_name text not null,
@@ -155,6 +161,7 @@ func TestGetIngredientRecipesIncludesRecipeName(t *testing.T) {
 	}
 
 	canonID := uuid.New()
+	tenantID, householdID := uuid.New(), uuid.New()
 	now := time.Now().UTC()
 	recipe1ID := uuid.New()
 	recipe2ID := uuid.New()
@@ -166,14 +173,14 @@ func TestGetIngredientRecipesIncludesRecipeName(t *testing.T) {
 		t.Fatalf("failed to insert recipes: %v", err)
 	}
 	if err := db.Exec(
-		`INSERT INTO recipe_ingredients (id, recipe_id, canonical_ingredient_id, raw_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?)`,
-		uuid.New().String(), recipe1ID.String(), canonID.String(), "1 cup flour", now, now,
-		uuid.New().String(), recipe2ID.String(), canonID.String(), "2 cups flour", now, now.Add(time.Second),
+		`INSERT INTO recipe_ingredients (id, tenant_id, household_id, recipe_id, canonical_ingredient_id, raw_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?, ?)`,
+		uuid.New().String(), tenantID.String(), householdID.String(), recipe1ID.String(), canonID.String(), "1 cup flour", now, now,
+		uuid.New().String(), tenantID.String(), householdID.String(), recipe2ID.String(), canonID.String(), "2 cups flour", now, now.Add(time.Second),
 	).Error; err != nil {
 		t.Fatalf("failed to insert recipe_ingredients: %v", err)
 	}
 
-	refs, total, err := getIngredientRecipes(db, canonID, 1, 10)
+	refs, total, err := getIngredientRecipes(db, tenantID, householdID, canonID, 1, 10)
 	if err != nil {
 		t.Fatalf("getIngredientRecipes error: %v", err)
 	}
@@ -192,7 +199,7 @@ func TestGetIngredientRecipesIncludesRecipeName(t *testing.T) {
 	if err := db.Exec(`UPDATE recipes SET deleted_at = ? WHERE id = ?`, now, recipe2ID.String()).Error; err != nil {
 		t.Fatalf("failed to soft-delete recipe: %v", err)
 	}
-	refs, total, err = getIngredientRecipes(db, canonID, 1, 10)
+	refs, total, err = getIngredientRecipes(db, tenantID, householdID, canonID, 1, 10)
 	if err != nil {
 		t.Fatalf("getIngredientRecipes error: %v", err)
 	}
@@ -201,5 +208,32 @@ func TestGetIngredientRecipesIncludesRecipeName(t *testing.T) {
 	}
 	if len(refs) != 1 || refs[0].RecipeName != "Pancakes" {
 		t.Errorf("expected only Pancakes, got %+v", refs)
+	}
+}
+
+// suggestByPrefix uses ILIKE, which sqlite lacks, so the statement is inspected
+// instead of executed.
+func TestSuggestOrdersByTenantUsage(t *testing.T) {
+	db := setupTestDB(t)
+	tenantID := uuid.New()
+	var sql string
+	var vars []interface{}
+	if err := db.Callback().Query().After("gorm:query").Register("test:capture", func(tx *gorm.DB) {
+		sql, vars = tx.Statement.SQL.String(), tx.Statement.Vars
+	}); err != nil {
+		t.Fatalf("register capture: %v", err)
+	}
+
+	if _, err := suggestByPrefix(tenantID, "fl", 5)(db.Session(&gorm.Session{DryRun: true})); err != nil {
+		t.Fatalf("suggestByPrefix: %v", err)
+	}
+
+	_, order, found := strings.Cut(sql, "ORDER BY")
+	if !found || !strings.Contains(order, "recipe_ingredients.tenant_id = ?") || strings.Contains(order, "household_id") {
+		t.Fatalf("usage ordering is not tenant-wide: %s", sql)
+	}
+	before := strings.Count(sql[:strings.Index(sql, "recipe_ingredients.tenant_id = ?")], "?")
+	if before >= len(vars) || vars[before] != tenantID {
+		t.Errorf("tenant condition bound to %v, want %s", vars, tenantID)
 	}
 }

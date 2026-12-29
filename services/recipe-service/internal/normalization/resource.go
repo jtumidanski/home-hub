@@ -10,6 +10,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/recipe-service/internal/ingredient"
 	"github.com/jtumidanski/home-hub/shared/go/server"
 	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
@@ -26,7 +27,7 @@ func InitializeRoutes(db *gorm.DB) func(l logrus.FieldLogger, si jsonapi.ServerI
 
 func resolveHandler(db *gorm.DB) server.InputHandler[ResolveRequest] {
 	return func(d *server.HandlerDependency, c *server.HandlerContext, input ResolveRequest) http.HandlerFunc {
-		return server.ParseID("id", func(_ uuid.UUID) http.HandlerFunc {
+		return server.ParseID("id", func(recipeID uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
 				ingredientIDStr := mux.Vars(r)["ingredientId"]
 				ingredientID, err := uuid.Parse(ingredientIDStr)
@@ -42,10 +43,14 @@ func resolveHandler(db *gorm.DB) server.InputHandler[ResolveRequest] {
 				}
 
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				result, err := proc.ResolveIngredient(ingredientID, canonicalID, input.SaveAsAlias)
+				result, err := proc.ResolveIngredient(recipeID, ingredientID, canonicalID, input.SaveAsAlias)
 				if err != nil {
 					if errors.Is(err, ErrNotFound) {
 						server.WriteError(w, http.StatusNotFound, "Not Found", "Recipe ingredient not found")
+						return
+					}
+					if errors.Is(err, ingredient.ErrNotFound) {
+						server.WriteError(w, http.StatusNotFound, "Not Found", "Canonical ingredient not found")
 						return
 					}
 					d.Logger().WithError(err).Error("Failed to resolve ingredient")

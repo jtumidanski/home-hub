@@ -134,7 +134,7 @@ func getIngredientHandler(db *gorm.DB) server.GetHandler {
 				proc := NewProcessor(d.Logger(), r.Context(), db)
 				m, err := proc.Get(id)
 				if err != nil {
-					server.WriteError(w, http.StatusNotFound, "Not Found", "Ingredient not found")
+					writeIngredientError(d.Logger(), w, err, "Failed to get ingredient", "Error")
 					return
 				}
 				rest := TransformDetail(m)
@@ -202,12 +202,7 @@ func deleteIngredientHandler(db *gorm.DB) server.GetHandler {
 			return func(w http.ResponseWriter, r *http.Request) {
 				proc := NewProcessor(d.Logger(), r.Context(), db)
 				if err := proc.Delete(id); err != nil {
-					if errors.Is(err, ErrHasReferences) {
-						server.WriteError(w, http.StatusConflict, "Conflict", "Ingredient is still referenced by recipe ingredients. Use reassign endpoint first.")
-						return
-					}
-					d.Logger().WithError(err).Error("Failed to delete ingredient")
-					server.WriteError(w, http.StatusInternalServerError, "Delete Failed", "")
+					writeIngredientError(d.Logger(), w, err, "Failed to delete ingredient", "Delete Failed")
 					return
 				}
 				w.WriteHeader(http.StatusNoContent)
@@ -228,8 +223,7 @@ func addAliasHandler(db *gorm.DB) server.InputHandler[AddAliasRequest] {
 						server.WriteError(w, http.StatusConflict, "Conflict", err.Error())
 						return
 					}
-					d.Logger().WithError(err).Error("Failed to add alias")
-					server.WriteError(w, http.StatusInternalServerError, "Error", "")
+					writeIngredientError(d.Logger(), w, err, "Failed to add alias", "Error")
 					return
 				}
 
@@ -248,7 +242,7 @@ func addAliasHandler(db *gorm.DB) server.InputHandler[AddAliasRequest] {
 
 func removeAliasHandler(db *gorm.DB) server.GetHandler {
 	return func(d *server.HandlerDependency, c *server.HandlerContext) http.HandlerFunc {
-		return server.ParseID("id", func(_ uuid.UUID) http.HandlerFunc {
+		return server.ParseID("id", func(id uuid.UUID) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
 				aliasIDStr := mux.Vars(r)["aliasId"]
 				aliasID, err := uuid.Parse(aliasIDStr)
@@ -258,7 +252,11 @@ func removeAliasHandler(db *gorm.DB) server.GetHandler {
 				}
 
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				if err := proc.RemoveAlias(aliasID); err != nil {
+				if err := proc.RemoveAlias(id, aliasID); err != nil {
+					if errors.Is(err, ErrNotFound) {
+						server.WriteError(w, http.StatusNotFound, "Not Found", "Alias not found")
+						return
+					}
 					d.Logger().WithError(err).Error("Failed to remove alias")
 					server.WriteError(w, http.StatusInternalServerError, "Error", "")
 					return
@@ -309,17 +307,15 @@ func reassignHandler(db *gorm.DB) server.InputHandler[ReassignRequest] {
 					return
 				}
 
+				t := tenantctx.MustFromContext(r.Context())
 				proc := NewProcessor(d.Logger(), r.Context(), db)
-				reassigned, err := proc.Reassign(id, targetID)
+				reassigned, err := proc.Merge(t.Id(), id, targetID)
 				if err != nil {
-					d.Logger().WithError(err).Error("Failed to reassign")
-					server.WriteError(w, http.StatusInternalServerError, "Error", "")
-					return
-				}
-
-				if err := proc.Delete(id); err != nil {
-					d.Logger().WithError(err).Error("Failed to delete after reassign")
-					server.WriteError(w, http.StatusInternalServerError, "Error", "")
+					if errors.Is(err, ErrSameIngredient) {
+						server.WriteError(w, http.StatusBadRequest, "Invalid Request", err.Error())
+						return
+					}
+					writeIngredientError(d.Logger(), w, err, "Failed to reassign", "Error")
 					return
 				}
 
@@ -441,6 +437,17 @@ func categorySummaryHandler(db *gorm.DB, catClient *categoryclient.Client) serve
 			server.MarshalSliceResponse[RestCategorySummary](d.Logger())(w)(c.ServerInformation())(rest)
 		}
 	}
+}
+
+// writeIngredientError answers 404 for an ingredient the tenant does not have
+// and logs anything else as a 500.
+func writeIngredientError(l logrus.FieldLogger, w http.ResponseWriter, err error, logMessage, title string) {
+	if errors.Is(err, ErrNotFound) {
+		server.WriteError(w, http.StatusNotFound, "Not Found", "Ingredient not found")
+		return
+	}
+	l.WithError(err).Error(logMessage)
+	server.WriteError(w, http.StatusInternalServerError, title, "")
 }
 
 func accessTokenCookie(r *http.Request) string {

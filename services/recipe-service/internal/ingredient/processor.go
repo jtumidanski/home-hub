@@ -11,12 +11,14 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/jtumidanski/home-hub/shared/go/model"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 var (
-	ErrNotFound      = errors.New("canonical ingredient not found")
-	ErrAliasConflict = errors.New("alias conflicts with existing canonical ingredient name or alias")
-	ErrHasReferences = errors.New("canonical ingredient is still referenced by recipe ingredients")
+	ErrNotFound       = errors.New("canonical ingredient not found")
+	ErrAliasConflict  = errors.New("alias conflicts with existing canonical ingredient name or alias")
+	ErrSameIngredient = errors.New("source and target ingredient must differ")
+	errNoTenant       = errors.New("tenant not found in context")
 )
 
 type Processor struct {
@@ -29,8 +31,32 @@ func NewProcessor(l logrus.FieldLogger, ctx context.Context, db *gorm.DB) *Proce
 	return &Processor{l: l, ctx: ctx, db: db}
 }
 
+func (p *Processor) tenant() (tenantctx.Tenant, error) {
+	t, ok := tenantctx.FromContext(p.ctx)
+	if !ok {
+		return tenantctx.Tenant{}, errNoTenant
+	}
+	return t, nil
+}
+
+// find loads an ingredient of the given tenant. Only a missing row is
+// ErrNotFound.
+func find(db *gorm.DB, tenantID, id uuid.UUID) (Entity, error) {
+	e, err := GetByTenantAndID(tenantID, id)(db)()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Entity{}, ErrNotFound
+	}
+	return e, err
+}
+
 func (p *Processor) ByIDProvider(id uuid.UUID) model.Provider[Model] {
-	return model.Map(Make)(GetByID(id)(p.db.WithContext(p.ctx)))
+	t, err := p.tenant()
+	if err != nil {
+		return model.ErrorProvider[Model](err)
+	}
+	return model.Map(Make)(func() (Entity, error) {
+		return find(p.db.WithContext(p.ctx), t.Id(), id)
+	})
 }
 
 func (p *Processor) Create(tenantID uuid.UUID, name, displayName, unitFamily string, categoryID *uuid.UUID) (Model, error) {
@@ -64,11 +90,7 @@ func (p *Processor) Create(tenantID uuid.UUID, name, displayName, unitFamily str
 }
 
 func (p *Processor) Get(id uuid.UUID) (Model, error) {
-	m, err := p.ByIDProvider(id)()
-	if err != nil {
-		return Model{}, ErrNotFound
-	}
-	return m, nil
+	return p.ByIDProvider(id)()
 }
 
 // GetByIDs fetches canonical ingredients (with aliases) for many ids and
@@ -123,9 +145,13 @@ type UpdateCategoryOpt struct {
 }
 
 func (p *Processor) Update(id uuid.UUID, name, displayName, unitFamily *string, categoryOpt *UpdateCategoryOpt) (Model, error) {
-	e, err := GetByID(id)(p.db.WithContext(p.ctx))()
+	t, err := p.tenant()
 	if err != nil {
-		return Model{}, ErrNotFound
+		return Model{}, err
+	}
+	e, err := find(p.db.WithContext(p.ctx), t.Id(), id)
+	if err != nil {
+		return Model{}, err
 	}
 
 	if name != nil {
@@ -154,16 +180,61 @@ func (p *Processor) Update(id uuid.UUID, name, displayName, unitFamily *string, 
 	return Make(e)
 }
 
+// Delete removes an ingredient and returns every recipe ingredient of the tenant
+// that referenced it to unresolved, in one transaction.
 func (p *Processor) Delete(id uuid.UUID) error {
-	// Nullify references in recipe_ingredients, setting them back to unresolved
-	if err := nullifyReferences(p.db.WithContext(p.ctx), id); err != nil {
-		p.l.WithError(err).Error("Failed to nullify ingredient references")
+	t, err := p.tenant()
+	if err != nil {
+		return err
 	}
-	return deleteEntity(p.db.WithContext(p.ctx), id)
+	return p.db.WithContext(p.ctx).Transaction(func(tx *gorm.DB) error {
+		if _, err := find(tx, t.Id(), id); err != nil {
+			return err
+		}
+		if err := nullifyReferences(tx, t.Id(), id); err != nil {
+			return err
+		}
+		return deleteEntity(tx, t.Id(), id)
+	})
+}
+
+// Merge moves every recipe ingredient of the tenant from the source ingredient
+// to the target and deletes the source, in one transaction. It returns the
+// number of recipe ingredients moved.
+func (p *Processor) Merge(tenantID, sourceID, targetID uuid.UUID) (int64, error) {
+	if tenantID == uuid.Nil {
+		return 0, errNoTenant
+	}
+	if sourceID == targetID {
+		return 0, ErrSameIngredient
+	}
+
+	var reassigned int64
+	err := p.db.WithContext(p.ctx).Transaction(func(tx *gorm.DB) error {
+		for _, id := range []uuid.UUID{sourceID, targetID} {
+			if _, err := find(tx, tenantID, id); err != nil {
+				return err
+			}
+		}
+		count, err := reassignCanonical(tx, tenantID, sourceID, targetID)
+		if err != nil {
+			return err
+		}
+		reassigned = count
+		return deleteEntity(tx, tenantID, sourceID)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return reassigned, nil
 }
 
 func (p *Processor) AddAlias(tenantID, ingredientID uuid.UUID, aliasName string) (AliasEntity, error) {
 	normalized := strings.ToLower(strings.TrimSpace(aliasName))
+
+	if _, err := find(p.db.WithContext(p.ctx), tenantID, ingredientID); err != nil {
+		return AliasEntity{}, err
+	}
 
 	// Check if alias conflicts with an existing canonical name
 	if _, err := GetByName(tenantID, normalized)(p.db.WithContext(p.ctx))(); err == nil {
@@ -187,12 +258,28 @@ func (p *Processor) AddAlias(tenantID, ingredientID uuid.UUID, aliasName string)
 	return alias, nil
 }
 
-func (p *Processor) RemoveAlias(aliasID uuid.UUID) error {
-	return deleteAlias(p.db.WithContext(p.ctx), aliasID)
+// RemoveAlias deletes an alias of the given ingredient.
+func (p *Processor) RemoveAlias(ingredientID, aliasID uuid.UUID) error {
+	t, err := p.tenant()
+	if err != nil {
+		return err
+	}
+	removed, err := deleteAlias(p.db.WithContext(p.ctx), t.Id(), ingredientID, aliasID)
+	if err != nil {
+		return err
+	}
+	if removed == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (p *Processor) GetUsageCount(id uuid.UUID) (int64, error) {
-	return getUsageCount(p.db.WithContext(p.ctx), id)
+	t, err := p.tenant()
+	if err != nil {
+		return 0, err
+	}
+	return getUsageCount(p.db.WithContext(p.ctx), t.Id(), id)
 }
 
 func (p *Processor) GetIngredientRecipes(id uuid.UUID, page, pageSize int) ([]RecipeRef, int64, error) {
@@ -202,15 +289,11 @@ func (p *Processor) GetIngredientRecipes(id uuid.UUID, page, pageSize int) ([]Re
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	return getIngredientRecipes(p.db.WithContext(p.ctx), id, page, pageSize)
-}
-
-func (p *Processor) Reassign(fromID, toID uuid.UUID) (int64, error) {
-	count, err := reassignCanonical(p.db.WithContext(p.ctx), fromID, toID)
+	t, err := p.tenant()
 	if err != nil {
-		return 0, err
+		return nil, 0, err
 	}
-	return count, nil
+	return getIngredientRecipes(p.db.WithContext(p.ctx), t.Id(), t.HouseholdId(), id, page, pageSize)
 }
 
 func (p *Processor) SearchWithUsage(tenantID uuid.UUID, query string, categoryFilter string, page, pageSize int) ([]Model, int64, error) {

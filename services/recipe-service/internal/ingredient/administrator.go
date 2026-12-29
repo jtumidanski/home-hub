@@ -16,21 +16,27 @@ func saveEntity(db *gorm.DB, e *Entity) error {
 	return db.Save(e).Error
 }
 
-func deleteEntity(db *gorm.DB, id uuid.UUID) error {
-	return db.Where("id = ?", id).Delete(&Entity{}).Error
+// deleteEntity removes the ingredient and its aliases. The aliases would also go
+// through ON DELETE CASCADE; deleting them here does not depend on the constraint.
+func deleteEntity(db *gorm.DB, tenantID, id uuid.UUID) error {
+	if err := db.Where("canonical_ingredient_id = ? AND tenant_id = ?", id, tenantID).Delete(&AliasEntity{}).Error; err != nil {
+		return err
+	}
+	return db.Where("id = ? AND tenant_id = ?", id, tenantID).Delete(&Entity{}).Error
 }
 
 func createAlias(db *gorm.DB, alias *AliasEntity) error {
 	return db.Create(alias).Error
 }
 
-func deleteAlias(db *gorm.DB, id uuid.UUID) error {
-	return db.Where("id = ?", id).Delete(&AliasEntity{}).Error
+func deleteAlias(db *gorm.DB, tenantID, ingredientID, aliasID uuid.UUID) (int64, error) {
+	result := db.Where("id = ? AND canonical_ingredient_id = ? AND tenant_id = ?", aliasID, ingredientID, tenantID).Delete(&AliasEntity{})
+	return result.RowsAffected, result.Error
 }
 
-func nullifyReferences(db *gorm.DB, canonicalIngredientID uuid.UUID) error {
+func nullifyReferences(db *gorm.DB, tenantID, canonicalIngredientID uuid.UUID) error {
 	return db.Table("recipe_ingredients").
-		Where("canonical_ingredient_id = ?", canonicalIngredientID).
+		Where("canonical_ingredient_id = ? AND tenant_id = ?", canonicalIngredientID, tenantID).
 		Updates(map[string]interface{}{
 			"canonical_ingredient_id": nil,
 			"normalization_status":    "unresolved",

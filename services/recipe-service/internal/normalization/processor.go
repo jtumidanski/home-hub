@@ -211,10 +211,22 @@ type ResolveResult struct {
 	AliasCreated bool
 }
 
-func (p *Processor) ResolveIngredient(ingredientID, canonicalIngredientID uuid.UUID, saveAsAlias bool) (ResolveResult, error) {
-	e, err := getByID(ingredientID)(p.db.WithContext(p.ctx))()
-	if err != nil {
+// ResolveIngredient binds a recipe ingredient to a canonical ingredient by hand.
+// It returns ErrNotFound when the recipe has no such ingredient visible to the
+// caller, and ingredient.ErrNotFound when the tenant has no such canonical one.
+func (p *Processor) ResolveIngredient(recipeID, ingredientID, canonicalIngredientID uuid.UUID, saveAsAlias bool) (ResolveResult, error) {
+	e, err := getByRecipeIDAndID(recipeID, ingredientID)(p.db.WithContext(p.ctx))()
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ResolveResult{}, ErrNotFound
+	}
+	if err != nil {
+		return ResolveResult{}, err
+	}
+	if _, err := ingredient.GetByTenantAndID(e.TenantId, canonicalIngredientID)(p.db.WithContext(p.ctx))(); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ResolveResult{}, ingredient.ErrNotFound
+		}
+		return ResolveResult{}, err
 	}
 
 	e.CanonicalIngredientId = &canonicalIngredientID
@@ -283,6 +295,12 @@ func (p *Processor) Renormalize(tenantID, recipeID uuid.UUID) ([]Model, Renormal
 	existing, err := getByRecipeID(recipeID)(p.db.WithContext(p.ctx))()
 	if err != nil {
 		return nil, RenormalizeSummary{}, err
+	}
+
+	// No visible ingredients: the recipe may be unknown or another household's,
+	// so nothing is recorded against it.
+	if len(existing) == 0 {
+		return []Model{}, RenormalizeSummary{}, nil
 	}
 
 	summary := RenormalizeSummary{Total: len(existing)}

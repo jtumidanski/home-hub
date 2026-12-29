@@ -24,8 +24,8 @@ func getByRecipeIDs(recipeIDs []uuid.UUID) func(db *gorm.DB) ([]Entity, error) {
 	}
 }
 
-func getByID(id uuid.UUID) database.EntityProvider[Entity] {
+func getByRecipeIDAndID(recipeID, id uuid.UUID) database.EntityProvider[Entity] {
 	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
-		return db.Where("id = ?", id)
+		return db.Where("id = ? AND recipe_id = ?", id, recipeID)
 	})
 }

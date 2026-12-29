@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	database "github.com/jtumidanski/home-hub/shared/go/database"
 )
@@ -13,6 +14,14 @@ import (
 func GetByID(id uuid.UUID) database.EntityProvider[Entity] {
 	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
 		return db.Preload("Aliases").Where("id = ?", id)
+	})
+}
+
+// GetByTenantAndID is GetByID with an explicit tenant condition, for callers
+// that must not widen to other tenants when the context carries none.
+func GetByTenantAndID(tenantID, id uuid.UUID) database.EntityProvider[Entity] {
+	return database.Query[Entity](func(db *gorm.DB) *gorm.DB {
+		return db.Preload("Aliases").Where("id = ? AND tenant_id = ?", id, tenantID)
 	})
 }
 
@@ -78,10 +87,17 @@ func search(tenantID uuid.UUID, query string, page, pageSize int) func(db *gorm.
 	}
 }
 
-func getUsageCount(db *gorm.DB, canonicalIngredientID uuid.UUID) (int64, error) {
+// Canonical ingredients belong to a tenant and are shared by all of its
+// households. Usage counts, merge and delete therefore span every household of
+// the tenant and are deliberately not household-filtered (design §5.3). Their
+// recipe_ingredients statements use db.Table, which no callback touches, so each
+// one states the tenant condition itself.
+const usageCountSubquery = "(SELECT COUNT(*) FROM recipe_ingredients WHERE recipe_ingredients.canonical_ingredient_id = canonical_ingredients.id AND recipe_ingredients.tenant_id = ?)"
+
+func getUsageCount(db *gorm.DB, tenantID, canonicalIngredientID uuid.UUID) (int64, error) {
 	var count int64
 	err := db.Table("recipe_ingredients").
-		Where("canonical_ingredient_id = ?", canonicalIngredientID).
+		Where("canonical_ingredient_id = ? AND tenant_id = ?", canonicalIngredientID, tenantID).
 		Count(&count).Error
 	return count, err
 }
@@ -92,10 +108,13 @@ type RecipeRef struct {
 	RecipeName string    `json:"recipeName"`
 }
 
-func getIngredientRecipes(db *gorm.DB, canonicalIngredientID uuid.UUID, page, pageSize int) ([]RecipeRef, int64, error) {
+// getIngredientRecipes lists recipe references, which are household data: unlike
+// the usage count it is limited to the caller's household.
+func getIngredientRecipes(db *gorm.DB, tenantID, householdID, canonicalIngredientID uuid.UUID, page, pageSize int) ([]RecipeRef, int64, error) {
 	query := db.Table("recipe_ingredients").
 		Joins("JOIN recipes ON recipes.id = recipe_ingredients.recipe_id").
 		Where("recipe_ingredients.canonical_ingredient_id = ?", canonicalIngredientID).
+		Where("recipe_ingredients.tenant_id = ? AND recipe_ingredients.household_id = ?", tenantID, householdID).
 		Where("recipes.deleted_at IS NULL")
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -112,9 +131,9 @@ func getIngredientRecipes(db *gorm.DB, canonicalIngredientID uuid.UUID, page, pa
 	return refs, total, err
 }
 
-func reassignCanonical(db *gorm.DB, fromID, toID uuid.UUID) (int64, error) {
+func reassignCanonical(db *gorm.DB, tenantID, fromID, toID uuid.UUID) (int64, error) {
 	result := db.Table("recipe_ingredients").
-		Where("canonical_ingredient_id = ?", fromID).
+		Where("canonical_ingredient_id = ? AND tenant_id = ?", fromID, tenantID).
 		Updates(map[string]interface{}{
 			"canonical_ingredient_id": toID,
 			"updated_at":              time.Now().UTC(),
@@ -149,7 +168,7 @@ func searchWithUsage(tenantID uuid.UUID, query string, categoryFilter string, pa
 		offset := (page - 1) * pageSize
 		var results []entityWithUsage
 		dataQ := db.Table("canonical_ingredients").
-			Select("canonical_ingredients.*, COALESCE((SELECT COUNT(*) FROM recipe_ingredients WHERE recipe_ingredients.canonical_ingredient_id = canonical_ingredients.id), 0) as usage_count").
+			Select("canonical_ingredients.*, COALESCE("+usageCountSubquery+", 0) as usage_count", tenantID).
 			Where("canonical_ingredients.tenant_id = ?", tenantID).
 			Scopes(func(tx *gorm.DB) *gorm.DB {
 				if query != "" {
@@ -202,7 +221,7 @@ func suggestByPrefix(tenantID uuid.UUID, prefix string, limit int) func(db *gorm
 		var entities []Entity
 		err := db.Preload("Aliases").
 			Where("tenant_id = ? AND (name ILIKE ? OR EXISTS (SELECT 1 FROM canonical_ingredient_aliases WHERE canonical_ingredient_aliases.canonical_ingredient_id = canonical_ingredients.id AND canonical_ingredient_aliases.name ILIKE ?))", tenantID, pattern, pattern).
-			Order("(SELECT COUNT(*) FROM recipe_ingredients WHERE recipe_ingredients.canonical_ingredient_id = canonical_ingredients.id) DESC").
+			Clauses(clause.OrderBy{Expression: clause.Expr{SQL: usageCountSubquery + " DESC", Vars: []interface{}{tenantID}, WithoutParentheses: true}}).
 			Limit(limit).
 			Find(&entities).Error
 		return entities, err
