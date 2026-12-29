@@ -11,11 +11,8 @@ import (
 	"github.com/jtumidanski/home-hub/services/workout-service/internal/planneditem"
 	"github.com/jtumidanski/home-hub/services/workout-service/internal/region"
 	"github.com/jtumidanski/home-hub/services/workout-service/internal/retention"
-	"github.com/jtumidanski/home-hub/services/workout-service/internal/summary"
 	"github.com/jtumidanski/home-hub/services/workout-service/internal/theme"
-	"github.com/jtumidanski/home-hub/services/workout-service/internal/today"
 	"github.com/jtumidanski/home-hub/services/workout-service/internal/week"
-	"github.com/jtumidanski/home-hub/services/workout-service/internal/weekview"
 	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
 	"github.com/jtumidanski/home-hub/shared/go/database"
 	"github.com/jtumidanski/home-hub/shared/go/logging"
@@ -28,6 +25,8 @@ func main() {
 
 	shutdownTracing := logging.InitTracing(l, "workout-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
+
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
 
 	// Migration order matters: parents (themes, regions, exercises, weeks)
 	// must exist before children (planned_items, performances) so the
@@ -44,32 +43,23 @@ func main() {
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
+
 	server.New(l).
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
-			if _, err := retention.Setup(ctx, l, db, router, cfg.AccountBaseURL, cfg.InternalToken, cfg.RetentionInterval); err != nil {
+			if _, err := retention.Setup(ctx, l, db, router, cfg.AccountServiceURL, cfg.InternalToken, cfg.RetentionInterval); err != nil {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			// Order matters: more specific routes before generic
-			// /workouts/weeks/{weekStart}/... routes.
-			today.InitializeRoutes(db)(l, si, api)
-			summary.InitializeRoutes(db)(l, si, api)
-			performance.InitializeRoutes(db)(l, si, api)
-			weekview.InitializeRoutes(db)(l, si, api)
-			planneditem.InitializeRoutes(db)(l, si, api)
-			week.InitializeRoutes(db)(l, si, api)
-			exercise.InitializeRoutes(db)(l, si, api)
-			region.InitializeRoutes(db)(l, si, api)
-			theme.InitializeRoutes(db)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db})
 		}).
 		Run()
 }

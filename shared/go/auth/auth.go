@@ -5,16 +5,12 @@ package auth
 import (
 	"context"
 	"errors"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
-
-	"github.com/jtumidanski/home-hub/shared/go/logging"
-	"github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 // Claims represents the JWT claims used by Home Hub.
@@ -120,56 +116,6 @@ func (v *Validator) getKey(kid string) (interface{}, error) {
 
 func (v *Validator) refreshKeys() error {
 	return FetchJWKS(v.jwksURL, v.keySet)
-}
-
-// LegacyMiddleware returns HTTP middleware that validates JWT from cookies
-// and injects tenant context. It does not check membership; new code uses
-// Middleware.
-func LegacyMiddleware(l *logrus.Logger, v *Validator) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			cookie, err := r.Cookie("access_token")
-			if err != nil {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-
-			claims, err := v.Validate(cookie.Value)
-			if err != nil {
-				l.WithError(err).Warn("invalid JWT")
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-
-			tenantID := claims.TenantID
-			householdID := claims.HouseholdID
-
-			// Allow header overrides when JWT claims have nil UUIDs (e.g., during onboarding).
-			if tenantID == uuid.Nil {
-				if h := r.Header.Get("X-Tenant-ID"); h != "" {
-					if parsed, err := uuid.Parse(h); err == nil {
-						tenantID = parsed
-					}
-				}
-			}
-			if householdID == uuid.Nil {
-				if h := r.Header.Get("X-Household-ID"); h != "" {
-					if parsed, err := uuid.Parse(h); err == nil {
-						householdID = parsed
-					}
-				}
-			}
-
-			ctx := r.Context()
-			ctx = tenant.WithContext(ctx, tenant.New(tenantID, householdID, claims.UserID))
-			ctx = logging.WithField(ctx, "user_id", claims.UserID.String())
-			ctx = logging.WithField(ctx, "tenant_id", tenantID.String())
-			ctx = logging.WithField(ctx, "household_id", householdID.String())
-			ctx = context.WithValue(ctx, claimsKey, claims)
-
-			next.ServeHTTP(w, r.WithContext(ctx))
-		})
-	}
 }
 
 type ctxKey string

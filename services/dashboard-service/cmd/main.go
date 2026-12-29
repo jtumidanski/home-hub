@@ -23,15 +23,21 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "dashboard-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
 		database.SetMigrations(dashboard.Migration),
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	kafkaHandler := events.NewHandler(l, db)
 	kafkaMgr := kcons.New(kcons.Config{
@@ -49,10 +55,7 @@ func main() {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			dashboard.InitializeRoutes(db)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db})
 		}).
 		Run()
 }

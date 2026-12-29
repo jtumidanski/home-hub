@@ -21,18 +21,21 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "sports-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	client := espn.NewClient(cfg.NFLProviderBaseURL, nil, l)
 	svc := scoreboard.NewService(client, time.Now)
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(context.Background(), l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	server.New(l).
 		WithAddr(":" + cfg.Port).
 		AddRouteInitializer(func(router *mux.Router) {
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			scoreboard.InitializeRoutes(svc)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{Scoreboard: svc})
 		}).
 		Run()
 }

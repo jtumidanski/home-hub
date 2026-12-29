@@ -32,6 +32,8 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "calendar-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
 		database.SetMigrations(
 			oauthstate.Migration,
@@ -48,12 +50,16 @@ func main() {
 
 	gcClient := googlecal.NewClient(cfg.GoogleCalendarClientID, cfg.GoogleCalendarSecret, l)
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 
 	syncEngine := calendarsync.NewEngine(db, gcClient, enc, l)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	go syncEngine.StartLoop(ctx, cfg.SyncInterval)
 
@@ -85,18 +91,16 @@ func main() {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			// Public routes (no JWT required) — must be registered first
-			publicAPI := router.PathPrefix("/api/v1").Subrouter()
-			connection.InitializePublicRoutes(db, gcClient, enc, cfg, syncTrigger)(l, si, publicAPI)
-
-			// Protected routes (JWT required)
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			connection.InitializeRoutes(db, gcClient, enc, cfg, syncTrigger, cascadeDelete)(l, si, api)
-			source.InitializeRoutes(db, ownerCheck)(l, si, api)
-			event.InitializeRoutes(db)(l, si, api)
-			event.InitializeMutationRoutes(db, gcClient, enc, syncConnectionDirect)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{
+				DB:             db,
+				GCClient:       gcClient,
+				Encryptor:      enc,
+				Config:         cfg,
+				SyncTrigger:    syncTrigger,
+				SyncConnection: syncConnectionDirect,
+				CascadeDelete:  cascadeDelete,
+				OwnerCheck:     ownerCheck,
+			})
 		}).
 		Run()
 }
