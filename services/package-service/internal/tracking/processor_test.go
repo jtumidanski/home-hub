@@ -11,7 +11,9 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
+	"github.com/jtumidanski/home-hub/services/package-service/internal/carrier"
 	"github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -20,6 +22,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	require.NoError(t, db.AutoMigrate(&Entity{}))
 	return db
 }
@@ -363,6 +366,77 @@ func TestModel_IsPolling(t *testing.T) {
 				Build()
 			require.NoError(t, err)
 			require.Equal(t, tc.want, m.IsPolling())
+		})
+	}
+}
+
+type recordingCarrier struct{ calls []string }
+
+func (c *recordingCarrier) Name() string { return CarrierUPS }
+
+func (c *recordingCarrier) Track(_ context.Context, trackingNumber string) (carrier.TrackingResult, error) {
+	c.calls = append(c.calls, trackingNumber)
+	return carrier.TrackingResult{Found: true, Status: StatusException}, nil
+}
+
+// H2 is another household of the same tenant; H3 belongs to another tenant.
+func TestHouseholdIsolation(t *testing.T) {
+	for name, otherTenant := range map[string]bool{"H2": false, "H3": true} {
+		t.Run(name, func(t *testing.T) {
+			db := setupTestDB(t)
+			l, _ := test.NewNullLogger()
+			tenantID, h1, userID := uuid.New(), uuid.New(), uuid.New()
+			own := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, h1, userID))
+			foreignTenant := tenantID
+			if otherTenant {
+				foreignTenant = uuid.New()
+			}
+			foreignHousehold := uuid.New()
+
+			// The owner check must not be what hides the row, so the caller is
+			// also the creator.
+			seed := newTestProcessor(t, db)
+			m, err := seed.Create(foreignTenant, foreignHousehold, userID, CreateAttrs{TrackingNumber: "FOREIGN1", Carrier: CarrierUPS})
+			require.NoError(t, err)
+			archived, err := seed.Create(foreignTenant, foreignHousehold, userID, CreateAttrs{TrackingNumber: "FOREIGN2", Carrier: CarrierUPS})
+			require.NoError(t, err)
+			_, err = seed.Archive(archived.Id())
+			require.NoError(t, err)
+
+			snapshot := func() []Entity {
+				var rows []Entity
+				require.NoError(t, db.Order("tracking_number").Find(&rows).Error)
+				return rows
+			}
+			before := snapshot()
+
+			fc := &recordingCarrier{}
+			registry := carrier.NewRegistry()
+			registry.Register(fc)
+			p := NewProcessor(l, own, db, 25, registry)
+
+			_, err = p.Get(m.Id())
+			require.ErrorIs(t, err, ErrNotFound)
+			label := "Hijacked"
+			_, err = p.Update(m.Id(), userID, UpdateAttrs{Label: &label})
+			require.ErrorIs(t, err, ErrNotFound)
+			require.ErrorIs(t, p.Delete(m.Id(), userID), ErrNotFound)
+			_, err = p.Archive(m.Id())
+			require.ErrorIs(t, err, ErrNotFound)
+			_, err = p.Unarchive(archived.Id())
+			require.ErrorIs(t, err, ErrNotFound)
+			_, err = p.Refresh(m.Id())
+			require.ErrorIs(t, err, ErrNotFound)
+			require.Empty(t, fc.calls)
+
+			models, err := p.List(foreignHousehold, true, nil, false, "")
+			require.NoError(t, err)
+			require.Empty(t, models)
+			summary, err := p.Summary(foreignHousehold)
+			require.NoError(t, err)
+			require.Equal(t, SummaryResult{}, summary)
+
+			require.Equal(t, before, snapshot())
 		})
 	}
 }

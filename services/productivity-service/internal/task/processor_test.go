@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -20,6 +21,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	require.NoError(t, db.AutoMigrate(&Entity{}))
 	return db
 }
@@ -132,6 +134,70 @@ func TestRestore_Errors(t *testing.T) {
 			id := tc.setup()
 			err := p.Restore(id)
 			require.ErrorIs(t, err, tc.wantErr)
+		})
+	}
+}
+
+// H2 is another household of the same tenant; H3 belongs to another tenant.
+func TestHouseholdIsolation(t *testing.T) {
+	for name, otherTenant := range map[string]bool{"H2": false, "H3": true} {
+		t.Run(name, func(t *testing.T) {
+			db := setupTestDB(t)
+			l, _ := test.NewNullLogger()
+
+			tenantID, h1, userID := uuid.New(), uuid.New(), uuid.New()
+			own := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, h1, userID))
+			foreignTenant := tenantID
+			if otherTenant {
+				foreignTenant = uuid.New()
+			}
+			foreignHousehold := uuid.New()
+
+			seed := newTestProcessor(t, db)
+			yesterday := time.Now().UTC().Add(-48 * time.Hour)
+			pending, err := seed.Create(foreignTenant, foreignHousehold, "Foreign pending", "", &yesterday, false, nil)
+			require.NoError(t, err)
+			done, err := seed.Create(foreignTenant, foreignHousehold, "Foreign done", "", nil, false, nil)
+			require.NoError(t, err)
+			_, err = seed.Update(done.Id(), "Foreign done", "", "completed", nil, false, nil, uuid.New())
+			require.NoError(t, err)
+			deleted, err := seed.Create(foreignTenant, foreignHousehold, "Foreign deleted", "", nil, false, nil)
+			require.NoError(t, err)
+			require.NoError(t, seed.Delete(deleted.Id()))
+
+			snapshot := func() []Entity {
+				var rows []Entity
+				require.NoError(t, db.Order("title").Find(&rows).Error)
+				return rows
+			}
+			before := snapshot()
+
+			p := NewProcessor(l, own, db)
+			_, err = p.ByIDProvider(pending.Id())()
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+			_, err = p.Update(pending.Id(), "Hijacked", "", "completed", nil, false, nil, userID)
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+			require.NoError(t, p.Delete(pending.Id()))
+			require.ErrorIs(t, p.Restore(deleted.Id()), ErrNotFound)
+
+			all, err := p.AllProvider(true)()
+			require.NoError(t, err)
+			require.Empty(t, all)
+			byStatus, err := p.ByStatusProvider("pending")()
+			require.NoError(t, err)
+			require.Empty(t, byStatus)
+
+			count, err := p.PendingCount()
+			require.NoError(t, err)
+			require.Zero(t, count)
+			count, err = p.CompletedTodayCount(time.Now().UTC())
+			require.NoError(t, err)
+			require.Zero(t, count)
+			count, err = p.OverdueCount(time.Now().UTC())
+			require.NoError(t, err)
+			require.Zero(t, count)
+
+			require.Equal(t, before, snapshot())
 		})
 	}
 }

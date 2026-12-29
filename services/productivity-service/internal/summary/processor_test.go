@@ -14,6 +14,7 @@ import (
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/reminder"
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/task"
 	"github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -22,6 +23,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	require.NoError(t, db.AutoMigrate(&task.Entity{}))
 	require.NoError(t, db.AutoMigrate(&reminder.Entity{}))
 	return db
@@ -209,4 +211,40 @@ func TestDashboardSummary(t *testing.T) {
 			require.False(t, s.GeneratedAt.IsZero())
 		})
 	}
+}
+
+func TestHouseholdIsolation(t *testing.T) {
+	db := setupTestDB(t)
+	l, _ := test.NewNullLogger()
+
+	tenantID, h1, userID := uuid.New(), uuid.New(), uuid.New()
+	own := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, h1, userID))
+
+	tasks := task.NewProcessor(l, context.Background(), db)
+	reminders := reminder.NewProcessor(l, context.Background(), db)
+	past := time.Now().UTC().Add(-48 * time.Hour)
+
+	// H1 (own), H2 (same tenant), H3 (other tenant).
+	for _, scope := range [][2]uuid.UUID{{tenantID, h1}, {tenantID, uuid.New()}, {uuid.New(), uuid.New()}} {
+		_, err := tasks.Create(scope[0], scope[1], "Task", "", &past, false, nil)
+		require.NoError(t, err)
+		_, err = reminders.Create(scope[0], scope[1], "Reminder", "", past, nil)
+		require.NoError(t, err)
+	}
+
+	p := NewProcessor(l, own, db)
+
+	ts, err := p.TaskSummary(time.Now().UTC())
+	require.NoError(t, err)
+	require.Equal(t, int64(1), ts.PendingCount)
+	require.Equal(t, int64(1), ts.OverdueCount)
+
+	rs, err := p.ReminderSummary()
+	require.NoError(t, err)
+	require.Equal(t, int64(1), rs.DueNowCount)
+
+	ds, err := p.DashboardSummary()
+	require.NoError(t, err)
+	require.Equal(t, int64(1), ds.PendingTaskCount)
+	require.Equal(t, int64(1), ds.DueReminderCount)
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/reminder"
 	database "github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -22,6 +23,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 
 	require.NoError(t, db.AutoMigrate(&reminder.Entity{}))
 	require.NoError(t, db.AutoMigrate(&Entity{}))
@@ -99,6 +101,38 @@ func TestProcessor_Create(t *testing.T) {
 				require.True(t, m.SnoozedUntil().After(time.Now().UTC()), "snoozedUntil should be in the future")
 				require.NotEqual(t, uuid.Nil, m.Id())
 			}
+		})
+	}
+}
+
+func TestHouseholdIsolation(t *testing.T) {
+	for name, otherTenant := range map[string]bool{"H2": false, "H3": true} {
+		t.Run(name, func(t *testing.T) {
+			db := setupTestDB(t)
+			l, _ := test.NewNullLogger()
+
+			tenantID, h1, userID := uuid.New(), uuid.New(), uuid.New()
+			own := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, h1, userID))
+			foreignTenant := tenantID
+			if otherTenant {
+				foreignTenant = uuid.New()
+			}
+
+			seed := reminder.NewProcessor(l, context.Background(), db)
+			m, err := seed.Create(foreignTenant, uuid.New(), "Foreign", "", time.Now().UTC().Add(-time.Hour), nil)
+			require.NoError(t, err)
+			var before reminder.Entity
+			require.NoError(t, db.Where("id = ?", m.Id()).First(&before).Error)
+
+			_, err = NewProcessor(l, own, db).Create(tenantID, h1, m.Id(), userID, 10)
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+			var after reminder.Entity
+			require.NoError(t, db.Where("id = ?", m.Id()).First(&after).Error)
+			require.Equal(t, before, after)
+			var rows int64
+			require.NoError(t, db.Model(&Entity{}).Count(&rows).Error)
+			require.Zero(t, rows)
 		})
 	}
 }

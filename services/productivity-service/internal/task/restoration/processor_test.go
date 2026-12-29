@@ -12,6 +12,7 @@ import (
 
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/task"
 	database "github.com/jtumidanski/home-hub/shared/go/database"
+	tenantctx "github.com/jtumidanski/home-hub/shared/go/tenant"
 )
 
 func setupTestDB(t *testing.T) *gorm.DB {
@@ -20,6 +21,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err, "failed to open test db")
 	l, _ := test.NewNullLogger()
 	database.RegisterTenantCallbacks(l, db)
+	database.RegisterHouseholdCallbacks(l, db)
 	require.NoError(t, db.AutoMigrate(&task.Entity{}))
 	require.NoError(t, db.AutoMigrate(&Entity{}))
 	return db
@@ -103,6 +105,37 @@ func TestRestorationProcessor_Create(t *testing.T) {
 					tt.checkResult(t, result)
 				}
 			}
+		})
+	}
+}
+
+func TestHouseholdIsolation(t *testing.T) {
+	for name, otherTenant := range map[string]bool{"H2": false, "H3": true} {
+		t.Run(name, func(t *testing.T) {
+			db := setupTestDB(t)
+			l, _ := test.NewNullLogger()
+
+			tenantID, h1, userID := uuid.New(), uuid.New(), uuid.New()
+			own := tenantctx.WithContext(context.Background(), tenantctx.New(tenantID, h1, userID))
+			foreignTenant := tenantID
+			if otherTenant {
+				foreignTenant = uuid.New()
+			}
+
+			seed := task.NewProcessor(l, context.Background(), db)
+			m, err := seed.Create(foreignTenant, uuid.New(), "Foreign", "", nil, false, nil)
+			require.NoError(t, err)
+			require.NoError(t, seed.Delete(m.Id()))
+
+			_, err = NewProcessor(l, own, db).Create(tenantID, h1, m.Id(), userID)
+			require.ErrorIs(t, err, task.ErrNotFound)
+
+			after, err := seed.ByIDProvider(m.Id())()
+			require.NoError(t, err)
+			require.True(t, after.IsDeleted())
+			var rows int64
+			require.NoError(t, db.Model(&Entity{}).Count(&rows).Error)
+			require.Zero(t, rows)
 		})
 	}
 }

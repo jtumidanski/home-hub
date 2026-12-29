@@ -24,7 +24,10 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "package-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
+		database.WithHouseholdFilter(),
 		database.SetMigrations(
 			tracking.Migration,
 			trackingevent.Migration,
@@ -51,12 +54,16 @@ func main() {
 	}
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
-
-	pollEngine := poller.NewEngine(db, carriers, cfg.MaxActivePerHousehold, l)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
+
+	pollEngine := poller.NewEngine(db, carriers, cfg.MaxActivePerHousehold, l)
 
 	go pollEngine.StartPollLoop(ctx, cfg.PollInterval, cfg.PollIntervalUrgent)
 	go pollEngine.StartCleanupLoop(ctx, poller.CleanupConfig{
@@ -70,10 +77,7 @@ func main() {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			tracking.InitializeRoutes(db, cfg.MaxActivePerHousehold, carriers)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db, MaxActivePerHousehold: cfg.MaxActivePerHousehold, Carriers: carriers})
 		}).
 		Run()
 }

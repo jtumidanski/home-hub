@@ -10,7 +10,6 @@ import (
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/reminder/dismissal"
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/reminder/snooze"
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/retention"
-	"github.com/jtumidanski/home-hub/services/productivity-service/internal/summary"
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/task"
 	"github.com/jtumidanski/home-hub/services/productivity-service/internal/task/restoration"
 	sharedauth "github.com/jtumidanski/home-hub/shared/go/auth"
@@ -26,7 +25,10 @@ func main() {
 	shutdownTracing := logging.InitTracing(l, "productivity-service")
 	defer func() { _ = shutdownTracing(context.Background()) }()
 
+	sharedauth.MustHaveInternalToken(l, cfg.InternalToken)
+
 	db := database.Connect(l, cfg.DB,
+		database.WithHouseholdFilter(),
 		database.SetMigrations(
 			task.Migration,
 			restoration.Migration,
@@ -37,10 +39,14 @@ func main() {
 	)
 
 	authValidator := sharedauth.NewValidator(l, cfg.JWKSURL)
-	si := server.GetServerInformation()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	checker := sharedauth.NewHTTPChecker(cfg.AccountServiceURL, cfg.InternalToken)
+	if err := checker.WaitReady(ctx, l); err != nil {
+		l.WithError(err).Fatal("membership check unavailable")
+	}
 
 	server.New(l).
 		WithAddr(":" + cfg.Port).
@@ -49,15 +55,7 @@ func main() {
 				l.WithError(err).Fatal("retention setup failed")
 			}
 
-			api := router.PathPrefix("/api/v1").Subrouter()
-			api.Use(sharedauth.LegacyMiddleware(l, authValidator))
-
-			task.InitializeRoutes(db)(l, si, api)
-			restoration.InitializeRoutes(db)(l, si, api)
-			reminder.InitializeRoutes(db)(l, si, api)
-			snooze.InitializeRoutes(db)(l, si, api)
-			dismissal.InitializeRoutes(db)(l, si, api)
-			summary.InitializeRoutes(db)(l, si, api)
+			mountAPI(router, l, authValidator, checker, apiDeps{DB: db})
 		}).
 		Run()
 }
