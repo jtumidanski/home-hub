@@ -549,20 +549,37 @@ func TestAddShoppingItems_HundredItemsCountAsOneCall(t *testing.T) {
 	}
 }
 
+func TestAddShoppingItems_RefusedLogsZeroCounts(t *testing.T) {
+	for name, args := range map[string]map[string]any{
+		"bad list_id":     {"list_id": "x", "items": []any{map[string]any{"name": "Milk"}}},
+		"no items":        {"list_id": id2, "items": []any{}},
+		"blank name":      {"list_id": id2, "items": []any{map[string]any{"name": " "}}},
+		"bad category_id": {"list_id": id2, "items": []any{map[string]any{"name": "Milk", "category_id": "x"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := toolstest.New(t, "read_write")
+			if text, isError := h.Call("add_shopping_items", args); !isError {
+				t.Fatalf("not refused: %s", text)
+			}
+			writeEntry(t, h, "error", 0, 0)
+		})
+	}
+}
+
 func TestPlanShoppingDescriptions(t *testing.T) {
 	descriptions := map[string]string{}
 	for _, tool := range toolstest.New(t, "read_write").Tools() {
 		descriptions[tool.Name] = tool.Description
 	}
 	for name, fragments := range map[string][]string{
-		"create_meal_plan":                  {"one plan per week", "409"},
+		"create_meal_plan":                  {"same starts_on gives a 409", "overlapping start dates are not checked", "list_meal_plans first"},
 		"update_meal_plan":                  {"409 while the plan is locked", "set_meal_plan_lock"},
 		"add_meal_plan_item":                {"409 while the plan is locked", "set_meal_plan_lock"},
 		"update_meal_plan_item":             {"409 while the plan is locked", "remove the item and add a new one", "cannot be cleared", "clears"},
 		"remove_meal_plan_item":             {"409 while the plan is locked"},
 		"rename_shopping_list":              {"while the list is archived"},
 		"add_shopping_items":                {"while the list is archived", mayBeAdded},
-		"update_shopping_item":              {"re-categorizes", "clears", "while the list is archived"},
+		"update_shopping_item":              {"re-categorizes it when the new name is a known ingredient", "otherwise the category is unchanged", "clears", "while the list is archived"},
 		"check_shopping_item":               {"while the list is archived"},
 		"uncheck_all_shopping_items":        {"while the list is archived"},
 		"remove_shopping_item":              {"while the list is archived"},

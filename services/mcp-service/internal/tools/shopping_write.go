@@ -51,7 +51,7 @@ type setShoppingListArchivedInput struct {
 type newShoppingItem struct {
 	Name       string  `json:"name" jsonschema:"name of the item"`
 	Quantity   *string `json:"quantity,omitempty" jsonschema:"how much, as free text such as 2 l"`
-	CategoryID *string `json:"category_id,omitempty" jsonschema:"ID of the category; chosen from the name when omitted"`
+	CategoryID *string `json:"category_id,omitempty" jsonschema:"ID of the category; when omitted, chosen from the name if the name is a known ingredient"`
 }
 
 type addShoppingItemsInput struct {
@@ -150,7 +150,8 @@ func shoppingWriteTools() []Def {
 			Name:  "update_shopping_item",
 			Write: true,
 			Description: "Changes a shopping list item. Omitted fields stay unchanged, and an empty string clears " +
-				"quantity. Renaming an item re-categorizes it unless category_id is given. " + archivedNotice,
+				"quantity. Renaming an item without category_id re-categorizes it when the new name is a known " +
+				"ingredient; otherwise the category is unchanged. " + archivedNotice,
 		}, updateShoppingItem, func(in updateShoppingItemInput, _ any) Targets {
 			t := itemTargets(in.ListID, in.ItemID)
 			if in.CategoryID != nil {
@@ -257,25 +258,29 @@ func deleteShoppingList(ctx context.Context, d Deps, in shoppingListInput) (any,
 // one at a time: the service takes each position from the current maximum.
 func addShoppingItems(ctx context.Context, d Deps, in addShoppingItemsInput) (any, error) {
 	start := d.now()
+	// A refused call has sent nothing, and its log entry says so.
+	refused := func(err error) (any, error) {
+		return partialResult{fields: logrus.Fields{"attempted": 0, "succeeded": 0}}, err
+	}
 	listID, err := parseID("list_id", in.ListID)
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	if len(in.Items) < 1 || len(in.Items) > maxAddItems {
-		return nil, inputError("items must hold 1 to " + strconv.Itoa(maxAddItems) + " entries")
+		return refused(inputError("items must hold 1 to " + strconv.Itoa(maxAddItems) + " entries"))
 	}
 	bodies := make([]map[string]any, len(in.Items))
 	for i, item := range in.Items {
 		field := "items[" + strconv.Itoa(i) + "]."
 		if err := requireText(field+"name", item.Name); err != nil {
-			return nil, err
+			return refused(err)
 		}
 		bodies[i] = map[string]any{"name": item.Name}
 		setAttr(bodies[i], "quantity", item.Quantity)
 		if item.CategoryID != nil {
 			id, err := parseID(field+"category_id", *item.CategoryID)
 			if err != nil {
-				return nil, err
+				return refused(err)
 			}
 			bodies[i]["category_id"] = id
 		}

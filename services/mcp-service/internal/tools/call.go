@@ -22,7 +22,8 @@ var (
 )
 
 // partialResult is what the handler of a tool that makes several writes
-// returns, so that the call can partly succeed. A nil error goes with it.
+// returns, so that the call can partly succeed. A nil error goes with it. With
+// an error, only fields is used.
 type partialResult struct {
 	output  any
 	outcome string        // ok, error or partial

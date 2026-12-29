@@ -85,8 +85,8 @@ func planWriteTools() []Def {
 		define(Def{
 			Name:  "create_meal_plan",
 			Write: true,
-			Description: "Creates an empty meal plan for the week starting on starts_on. A household has one plan per " +
-				"week: a second one with the same starts_on gives a 409.",
+			Description: "Creates an empty meal plan for the week starting on starts_on. A second plan with the same " +
+				"starts_on gives a 409; overlapping start dates are not checked, so call list_meal_plans first.",
 		}, createMealPlan, func(_ createMealPlanInput, out any) Targets { return planTargets(createdID(out)) }),
 		define(Def{
 			Name:        "update_meal_plan",
